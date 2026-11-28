@@ -88,6 +88,29 @@ class TelegramConnection::UpdateTest < ActiveSupport::TestCase
     end
   end
 
+  test "a question after a quiet spell starts a fresh chat" do
+    link!(@user)
+    chat = @user.chats.create!(title: "Earlier", source: "telegram", created_at: 1.day.ago)
+    chat.messages.create!(type: "AssistantMessage", content: "Old", ai_model: "gpt-4.1", status: :complete, created_at: 1.day.ago)
+
+    assert_difference -> { @user.chats.telegram.count } => 1 do
+      process("Spent 12 on chicken rice")
+    end
+
+    assert_equal 1, chat.messages.count
+  end
+
+  test "/new while an answer is pending is turned away" do
+    link!(@user)
+    chat = @user.chats.create!(title: "Earlier", source: "telegram")
+    chat.messages.create!(type: "AssistantMessage", content: "", ai_model: "gpt-4.1", status: :pending)
+    expect_reply(:busy)
+
+    assert_no_difference "Chat.count" do
+      process("/new What is my net worth?")
+    end
+  end
+
   test "a pending answer older than the response timeout does not block new questions" do
     link!(@user)
     chat = @user.chats.create!(title: "Earlier", source: "telegram")

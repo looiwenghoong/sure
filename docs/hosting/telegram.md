@@ -88,6 +88,12 @@ Users can also disconnect from Settings → Telegram.
   [external assistant](ai.md#external-ai-assistant) uses whatever tools its own
   MCP connection grants.
 - **Private chats only.** Messages from groups and channels are ignored.
+- **Fresh context.** The Telegram chat feels like one conversation, but
+  after 6 hours without messages (`TELEGRAM_CHAT_IDLE_HOURS`), or once a
+  chat reaches 40 messages, the next message starts a new Sure chat. That
+  keeps each request small and stops "change that one" from reaching an old
+  transaction. `/new` starts over on demand. Earlier chats stay in the web
+  app's chat list.
 - **One question at a time.** While an answer is pending, new questions get a
   "still working" reply instead of queueing more LLM calls.
 - **Text only.** Photos, voice notes and files aren't processed yet.

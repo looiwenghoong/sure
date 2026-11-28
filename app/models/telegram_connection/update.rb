@@ -78,8 +78,12 @@ class TelegramConnection::Update
       question = text.delete_prefix("/new").strip
       return reply(:text_only) if question.blank?
 
+      # Checked on the latest chat, so neither /new nor a rollover can start a
+      # second answer while one is still running.
+      latest = connection.latest_chat
+      return reply(:busy) if latest && awaiting_answer?(latest)
+
       chat = @starting_new_chat ? nil : connection.active_chat
-      return reply(:busy) if chat && awaiting_answer?(chat)
 
       if chat
         UserMessage.create!(chat: chat, content: question, ai_model: Chat.default_model)

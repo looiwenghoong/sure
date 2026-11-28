@@ -37,6 +37,35 @@ class TelegramConnectionTest < ActiveSupport::TestCase
     assert_equal newer, connection.active_chat
   end
 
+  test "active_chat rolls over after a quiet spell" do
+    connection = TelegramConnection.link!(user: @user, telegram_id: 42, username: nil)
+    chat = @user.chats.create!(title: "Earlier", source: "telegram", created_at: 1.day.ago)
+    message = chat.messages.create!(type: "AssistantMessage", content: "Hi", ai_model: "gpt-4.1", status: :complete, created_at: 5.hours.ago)
+
+    assert_equal chat, connection.active_chat
+
+    message.update!(created_at: 7.hours.ago)
+    assert_nil connection.active_chat
+    assert_equal chat, connection.latest_chat
+
+    with_env_overrides("TELEGRAM_CHAT_IDLE_HOURS" => "12") do
+      assert_equal chat, connection.active_chat
+    end
+  end
+
+  test "active_chat rolls over once a chat is long" do
+    connection = TelegramConnection.link!(user: @user, telegram_id: 42, username: nil)
+    chat = @user.chats.create!(title: "Busy", source: "telegram")
+    (TelegramConnection::MAX_CHAT_MESSAGES - 1).times do |i|
+      chat.messages.create!(type: "AssistantMessage", content: "A#{i}", ai_model: "gpt-4.1", status: :complete)
+    end
+
+    assert_equal chat, connection.active_chat
+
+    chat.messages.create!(type: "AssistantMessage", content: "A", ai_model: "gpt-4.1", status: :complete)
+    assert_nil connection.active_chat
+  end
+
   test "deliver_reply sends the latest assistant answer as Markdown" do
     connection = TelegramConnection.link!(user: @user, telegram_id: 42, username: nil)
     chat = @user.chats.create!(title: "Q", source: "telegram")
