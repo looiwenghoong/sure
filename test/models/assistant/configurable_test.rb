@@ -108,21 +108,25 @@ class AssistantConfigurableTest < ActiveSupport::TestCase
       "Never mention internal tool or function names in your responses"
   end
 
-  test "telegram chats get read-only tools and channel instructions" do
+  test "telegram chats get read and transaction-entry tools and channel instructions" do
     chat = chats(:one)
     chat.update!(source: "telegram")
 
     config = Assistant.config_for(chat)
 
     assert_not_empty config[:functions]
-    assert config[:functions].all? { |fn| Assistant::READ_ONLY_FUNCTION_CLASSES.include?(fn) }
+    assert config[:functions].all? { |fn| Assistant::TELEGRAM_FUNCTION_CLASSES.include?(fn) }
+    assert_includes config[:functions], Assistant::Function::CreateTransfer
+    assert_includes config[:functions], Assistant::Function::UpdateTransaction
+    assert_not_includes config[:functions], Assistant::Function::DeleteTransaction
+    assert_not_includes config[:functions], Assistant::Function::SetOpeningBalance
     assert_includes config[:instructions], Assistant::Configurable::TELEGRAM_INSTRUCTIONS
   end
 
   test "web chats keep the full tool set without Telegram instructions" do
     config = Assistant.config_for(chats(:one))
 
-    assert config[:functions].any? { |fn| Assistant::READ_ONLY_FUNCTION_CLASSES.exclude?(fn) }
+    assert config[:functions].any? { |fn| Assistant::TELEGRAM_FUNCTION_CLASSES.exclude?(fn) }
     assert_not_includes config[:instructions], Assistant::Configurable::TELEGRAM_INSTRUCTIONS
   end
 end

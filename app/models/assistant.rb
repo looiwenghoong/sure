@@ -52,10 +52,15 @@ module Assistant
   ].freeze
 
   # Tools a Telegram chat may use. Telegram is a weaker channel than a signed-in
-  # browser (a lost phone, a shared device), so it only reads. An allowlist
-  # rather than a denylist, so a new write tool stays off Telegram by default.
+  # browser (a lost phone, a shared device), so beyond reading it may only
+  # record and edit everyday transactions and transfers; deleting and anything
+  # that changes accounts, budgets or family setup stays on the web. An
+  # allowlist rather than a denylist, so a new write tool stays off Telegram by
+  # default.
   # sorted
-  READ_ONLY_FUNCTION_CLASSES = [
+  TELEGRAM_FUNCTION_CLASSES = [
+    Function::CreateTransaction,
+    Function::CreateTransfer,
     Function::GetAccountStatement,
     Function::GetAccounts,
     Function::GetBalanceSheet,
@@ -79,7 +84,8 @@ module Assistant
     Function::GetUncategorizedTransactions,
     Function::GetValuations,
     Function::ListAccountStatements,
-    Function::SearchFamilyFiles
+    Function::SearchFamilyFiles,
+    Function::UpdateTransaction
   ].freeze
 
   class << self
@@ -132,6 +138,7 @@ module Assistant
         Function::ApplyRule,
         Function::UpdateTransaction,
         Function::CreateTransaction,
+        Function::CreateTransfer,
         Function::DeleteTransaction,
         Function::GetTransferMatchCandidates,
         Function::MatchTransfer,

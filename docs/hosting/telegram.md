@@ -76,12 +76,17 @@ Users can also disconnect from Settings → Telegram.
 
 ## Behavior and limits
 
-- **Read-only tools.** Telegram chats only get the tools in
-  `Assistant::READ_ONLY_FUNCTION_CLASSES`. The assistant can't create, edit,
-  categorize or delete anything from Telegram. A lost phone is a weaker
-  credential than a signed-in browser session. This applies to the builtin
-  assistant. An [external assistant](ai.md#external-ai-assistant) uses whatever
-  tools its own MCP connection grants.
+- **Limited write tools.** Telegram chats only get the tools in
+  `Assistant::TELEGRAM_FUNCTION_CLASSES`: everything that reads, plus recording
+  transactions and transfers and editing a transaction's name, notes, category,
+  merchant and tags. So "spent 12 on chicken rice with MariBank" or "moved 500
+  from Bank A to Bank B" works, and the bot confirms what it recorded. Deleting
+  transactions and changing accounts, balances, budgets, categories, rules or
+  other settings stay in the web app, because a lost phone is a weaker
+  credential than a signed-in browser session. Only accounts the user can
+  write to are usable. This applies to the builtin assistant. An
+  [external assistant](ai.md#external-ai-assistant) uses whatever tools its own
+  MCP connection grants.
 - **Private chats only.** Messages from groups and channels are ignored.
 - **One question at a time.** While an answer is pending, new questions get a
   "still working" reply instead of queueing more LLM calls.

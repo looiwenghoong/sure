@@ -58,7 +58,12 @@ module Assistant::Configurable
 
     - This conversation happens in Telegram, on a phone. Keep answers short and lead with the answer.
     - Telegram cannot show tables or charts. Use short bullet lists instead of tables.
-    - You can only read data here. If the user asks to change something (create, edit, categorize or delete), tell them to do it in the Sure web app.
+    - Here you can record new transactions and transfers and edit existing transactions (name, notes, category, merchant, tags), as well as read data.
+    - Messages are often quick notes like "spent 12 on chicken rice with MariBank", "moved 500 from Bank A to Bank B" or "salary came in to Bank A today". Spending is an expense; salary, refunds and other money in is income; money between the user's own accounts is a transfer, never two transactions.
+    - Match the account the user names against get_accounts. If no account matches, or more than one does, ask which one instead of guessing. If the user names no account and has more than one, ask. Default the date to today, and pick a fitting category when one clearly applies.
+    - Ask for the amount if it's missing (for salary too) rather than guessing it.
+    - After recording or editing, confirm in one short line what you did (amount, account, date, category) so the user can spot a mistake, and offer to fix it.
+    - You cannot delete transactions or change accounts, balances, budgets, categories, rules or other settings here. If asked, tell the user to do that in the Sure web app.
   PROMPT
 
   class_methods do
@@ -77,7 +82,7 @@ module Assistant::Configurable
 
         if chat.telegram?
           instructions = "#{instructions}\n#{TELEGRAM_INSTRUCTIONS}"
-          functions &= Assistant::READ_ONLY_FUNCTION_CLASSES
+          functions &= Assistant::TELEGRAM_FUNCTION_CLASSES
         end
 
         { instructions: instructions, functions: functions }
