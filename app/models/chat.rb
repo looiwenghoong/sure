@@ -32,16 +32,19 @@ class Chat < ApplicationRecord
   has_one :viewer, class_name: "User", foreign_key: :last_viewed_chat_id, dependent: :nullify # "Last chat user has viewed"
   has_many :messages, dependent: :destroy
 
+  enum :source, { web: "web", telegram: "telegram" }, default: "web", validate: true
+
   validates :title, presence: true
 
   scope :ordered, -> { order(created_at: :desc) }
 
   class << self
-    def start!(prompt, model:)
+    def start!(prompt, model:, source: "web")
       # Ensure we have a valid model by using the default if none provided
       effective_model = model.presence || default_model
 
       create!(
+        source: source,
         title: generate_title(prompt),
         messages: [ UserMessage.new(content: prompt, ai_model: effective_model) ]
       )

@@ -51,6 +51,37 @@ module Assistant
     Function::PreviewRule
   ].freeze
 
+  # Tools a Telegram chat may use. Telegram is a weaker channel than a signed-in
+  # browser (a lost phone, a shared device), so it only reads. An allowlist
+  # rather than a denylist, so a new write tool stays off Telegram by default.
+  # sorted
+  READ_ONLY_FUNCTION_CLASSES = [
+    Function::GetAccountStatement,
+    Function::GetAccounts,
+    Function::GetBalanceSheet,
+    Function::GetBillAudit,
+    Function::GetBillDetails,
+    Function::GetBills,
+    Function::GetBudget,
+    Function::GetCategories,
+    Function::GetHoldings,
+    Function::GetIncomeStatement,
+    Function::GetInsights,
+    Function::GetMerchants,
+    Function::GetPaycheckPlan,
+    Function::GetRecurringTransactions,
+    Function::GetRuleOptions,
+    Function::GetRules,
+    Function::GetStatementCoverage,
+    Function::GetTags,
+    Function::GetTransactions,
+    Function::GetTransferMatchCandidates,
+    Function::GetUncategorizedTransactions,
+    Function::GetValuations,
+    Function::ListAccountStatements,
+    Function::SearchFamilyFiles
+  ].freeze
+
   class << self
     def for_chat(chat)
       implementation_for(chat).for_chat(chat)

@@ -1,0 +1,7 @@
+<%= content_for :page_title, t(".title") %>
+
+<div class="bg-container rounded-xl shadow-border-xs p-6 space-y-4 text-center" data-controller="telegram-link">
+  <h1 class="text-lg font-medium text-primary"><%= t(".title") %></h1>
+  <p class="text-sm text-secondary" data-telegram-link-target="opening"><%= t(".opening") %></p>
+  <p class="text-sm text-secondary hidden" data-telegram-link-target="fallback"><%= t(".outside_telegram") %></p>
+</div>

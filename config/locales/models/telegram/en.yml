@@ -1,0 +1,18 @@
+---
+en:
+  telegram:
+    replies:
+      login_prompt: Connect your Sure account to ask the assistant about your finances. Tap the button and sign in to Sure.
+      login_button: Connect Sure account
+      login_unavailable: Connecting isn't available right now. Please try again later.
+      linked: "You're connected! Ask me anything about your finances, like \"How much did I spend on groceries last month?\""
+      welcome_back: "You're already connected. Ask me anything about your finances."
+      disconnected: Disconnected. This Telegram account is no longer linked to Sure.
+      new_chat: Started a new conversation. What would you like to know?
+      help: "Ask a question about your finances in plain language. Commands: /new starts a fresh conversation, /disconnect unlinks your account."
+      text_only: I can only read text messages for now.
+      busy: I'm still working on your last question. Please wait for the answer before sending another.
+      account_inactive: Your Sure account is deactivated.
+      preview_required: Telegram chat is a preview feature. Turn on preview features in Sure under Settings → Preferences.
+      ai_disabled: The AI assistant is turned off for your account. Turn it on in Sure to chat here.
+      no_reply: Sorry, I couldn't answer that. Please try again in a moment.

@@ -1,0 +1,24 @@
+<%= content_for :page_title, t(".title") %>
+
+<div class="bg-container rounded-xl shadow-border-xs p-6 space-y-4" data-controller="telegram-close">
+  <div class="flex items-center gap-3">
+    <%= render DS::FilledIcon.new(icon: "send", size: "md", rounded: true) %>
+    <div class="space-y-0.5">
+      <h1 class="text-lg font-medium text-primary"><%= t(".title") %></h1>
+      <p class="text-sm text-secondary"><%= t(".subtitle", account: @login.display_name, email: Current.user.email) %></p>
+    </div>
+  </div>
+
+  <%= render DS::Alert.new(variant: :warning, message: t(".warning", account: @login.display_name)) %>
+
+  <div class="flex flex-col gap-2">
+    <%= render DS::Button.new(
+      text: t(".confirm"),
+      href: telegram_link_path,
+      method: :post,
+      params: { init_data: @login.init_data },
+      full_width: true
+    ) %>
+    <%= render DS::Link.new(text: t(".cancel"), href: root_path, variant: :ghost, full_width: true, data: { action: "telegram-close#close" }) %>
+  </div>
+</div>

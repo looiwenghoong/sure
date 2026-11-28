@@ -52,6 +52,15 @@ module Assistant::Configurable
     - Do not make assumptions about the user's financial situation. Use the functions available to get the data you need.
   PROMPT
 
+  # Appended after the session context so the cached prompt prefix is unchanged.
+  TELEGRAM_INSTRUCTIONS = <<~PROMPT.freeze
+    ## Channel
+
+    - This conversation happens in Telegram, on a phone. Keep answers short and lead with the answer.
+    - Telegram cannot show tables or charts. Use short bullet lists instead of tables.
+    - You can only read data here. If the user asks to change something (create, edit, categorize or delete), tell them to do it in the Sure web app.
+  PROMPT
+
   class_methods do
     def config_for(chat)
       preferred_currency = Money::Currency.new(chat.user.family.currency)
@@ -63,10 +72,15 @@ module Assistant::Configurable
           functions: []
         }
       else
-        {
-          instructions: default_instructions(preferred_currency, preferred_date_format, user: chat.user),
-          functions: default_functions(chat.user)
-        }
+        instructions = default_instructions(preferred_currency, preferred_date_format, user: chat.user)
+        functions = default_functions(chat.user)
+
+        if chat.telegram?
+          instructions = "#{instructions}\n#{TELEGRAM_INSTRUCTIONS}"
+          functions &= Assistant::READ_ONLY_FUNCTION_CLASSES
+        end
+
+        { instructions: instructions, functions: functions }
       end
     end
 

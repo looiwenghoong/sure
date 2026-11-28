@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ChatTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     @user = users(:family_admin)
     @assistant = mock
@@ -86,6 +88,26 @@ class ChatTest < ActiveSupport::TestCase
     ChatReservation.expects(:hold!).raises(RedisClient::ConnectionError)
 
     assert_nothing_raised { AssistantResponseJob.perform_now(user_message) }
+  end
+
+  test "a finished Telegram reply is queued for delivery" do
+    chat = chats(:one)
+    chat.update!(source: "telegram")
+    user_message = chat.messages.where(type: "UserMessage").first
+    UserMessage.any_instance.stubs(:request_response)
+    ChatReservation.stubs(:while_chat_runs).yields
+    Chat.any_instance.stubs(:hold_reservation)
+
+    assert_enqueued_with(job: TelegramReplyJob, args: [ chat ]) { AssistantResponseJob.perform_now(user_message) }
+  end
+
+  test "web replies are not sent to Telegram" do
+    user_message = chats(:one).messages.where(type: "UserMessage").first
+    UserMessage.any_instance.stubs(:request_response)
+    ChatReservation.stubs(:while_chat_runs).yields
+    Chat.any_instance.stubs(:hold_reservation)
+
+    assert_no_enqueued_jobs(only: TelegramReplyJob) { AssistantResponseJob.perform_now(user_message) }
   end
 
   test "creates with default model when model is nil" do

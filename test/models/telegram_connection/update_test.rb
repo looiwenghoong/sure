@@ -1,0 +1,189 @@
+require "test_helper"
+
+class TelegramConnection::UpdateTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
+  CHAT_ID = 777
+  LOGIN_URL = "https://sure.example.com/telegram/link".freeze
+
+  setup do
+    @user = users(:family_admin)
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+    @bot = mock("bot")
+    @bot.stubs(:send_typing)
+  end
+
+  test "/start from an unlinked chat sends the Connect login button" do
+    @bot.expects(:send_login_button).with(CHAT_ID, I18n.t("telegram.replies.login_prompt"),
+      button_text: I18n.t("telegram.replies.login_button"), url: LOGIN_URL).once
+
+    process("/start")
+  end
+
+  test "/start from a linked chat welcomes the user back" do
+    link!(@user)
+    expect_reply(:welcome_back)
+
+    process("/start")
+  end
+
+  test "falls back to text when Telegram rejects the login button" do
+    @bot.expects(:send_login_button).raises(TelegramConnection::Bot::Error, "Bad Request: BOT_DOMAIN_INVALID")
+    expect_reply(:login_unavailable)
+
+    process("/start")
+  end
+
+  test "a question from an unlinked chat gets the login button and creates nothing" do
+    @bot.expects(:send_login_button).once
+
+    assert_no_difference "Message.count" do
+      process("How much did I spend?")
+    end
+  end
+
+  test "a question starts a Telegram chat and queues the assistant" do
+    link!(@user)
+
+    assert_enqueued_with(job: AssistantResponseJob) do
+      assert_difference -> { @user.chats.telegram.count } => 1 do
+        process("How much did I spend?")
+      end
+    end
+
+    chat = @user.chats.telegram.last
+    assert_equal "How much did I spend?", chat.conversation_messages.ordered.first.content
+  end
+
+  test "a follow-up question continues the active Telegram chat" do
+    link!(@user)
+    chat = @user.chats.create!(title: "Earlier", source: "telegram")
+
+    assert_no_difference "Chat.count" do
+      process("And last month?")
+    end
+
+    assert_equal "And last month?", chat.messages.where(type: "UserMessage").last.content
+  end
+
+  test "/new with a question starts a fresh chat" do
+    link!(@user)
+    @user.chats.create!(title: "Earlier", source: "telegram")
+
+    assert_difference -> { @user.chats.telegram.count } => 1 do
+      process("/new What is my net worth?")
+    end
+
+    assert_equal "What is my net worth?", @user.telegram_connection.active_chat.conversation_messages.ordered.first.content
+  end
+
+  test "a question while an answer is pending is turned away" do
+    link!(@user)
+    chat = @user.chats.create!(title: "Earlier", source: "telegram")
+    chat.messages.create!(type: "AssistantMessage", content: "", ai_model: "gpt-4.1", status: :pending)
+    expect_reply(:busy)
+
+    assert_no_difference "Message.count" do
+      process("Hello?")
+    end
+  end
+
+  test "a pending answer older than the response timeout does not block new questions" do
+    link!(@user)
+    chat = @user.chats.create!(title: "Earlier", source: "telegram")
+    chat.messages.create!(type: "AssistantMessage", content: "", ai_model: "gpt-4.1", status: :pending, created_at: (Chat.response_timeout + 1.minute).ago)
+
+    assert_difference -> { chat.messages.where(type: "UserMessage").count } => 1 do
+      process("Hello?")
+    end
+  end
+
+  test "users without preview access are told how to enable it" do
+    link!(@user)
+    @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
+    expect_reply(:preview_required)
+
+    assert_no_difference "Message.count" do
+      process("Hello?")
+    end
+  end
+
+  test "users with AI turned off are told so" do
+    link!(@user)
+    @user.update!(ai_enabled: false)
+    expect_reply(:ai_disabled)
+
+    assert_no_difference "Message.count" do
+      process("Hello?")
+    end
+  end
+
+  test "deactivated users cannot use the bot" do
+    link!(@user)
+    @user.update_columns(active: false)
+    expect_reply(:account_inactive)
+
+    assert_no_difference "Message.count" do
+      process("Hello?")
+    end
+  end
+
+  test "messages without text get a text-only reply" do
+    link!(@user)
+    expect_reply(:text_only)
+
+    assert_no_difference "Message.count" do
+      process(nil)
+    end
+  end
+
+  test "group chats are ignored entirely" do
+    link!(@user)
+    @bot.expects(:send_text).never
+
+    assert_no_difference "Message.count" do
+      process("Hello?", chat_type: "group")
+    end
+  end
+
+  test "/disconnect removes the link" do
+    link!(@user)
+    expect_reply(:disconnected)
+
+    process("/disconnect")
+
+    assert_nil @user.reload.telegram_connection
+  end
+
+  test "commands addressed to the bot by name are recognized" do
+    link!(@user)
+    expect_reply(:help)
+
+    process("/help@sure_bot")
+  end
+
+  test "a failed reply is logged instead of raising" do
+    link!(@user)
+    @bot.expects(:send_text).raises(TelegramConnection::Bot::Error, "Forbidden: bot was blocked by the user")
+
+    assert_difference "DebugLogEntry.count", 1 do
+      process("/help")
+    end
+  end
+
+  private
+    def link!(user)
+      TelegramConnection.link!(user: user, telegram_id: CHAT_ID, username: nil)
+    end
+
+    def expect_reply(key)
+      @bot.expects(:send_text).with(CHAT_ID, I18n.t("telegram.replies.#{key}")).once
+    end
+
+    def process(text, chat_type: "private", username: nil)
+      message = { "message_id" => 1, "chat" => { "id" => CHAT_ID, "type" => chat_type }, "from" => { "id" => CHAT_ID, "username" => username } }
+      message["text"] = text if text
+
+      TelegramConnection::Update.new({ "update_id" => 1, "message" => message }, login_url: LOGIN_URL, bot: @bot).process
+    end
+end
