@@ -85,13 +85,23 @@ class TelegramConnection::Update
 
       chat = @starting_new_chat ? nil : connection.active_chat
 
+      content = with_quoted_reply(question)
+
       if chat
-        UserMessage.create!(chat: chat, content: question, ai_model: Chat.default_model)
+        UserMessage.create!(chat: chat, content: content, ai_model: Chat.default_model)
       else
-        connection.user.chats.start!(question, model: nil, source: "telegram")
+        connection.user.chats.start!(content, model: nil, source: "telegram")
       end
 
       notify_typing
+    end
+
+    # A Telegram reply quotes an earlier message; without it, "this one" has no referent.
+    def with_quoted_reply(question)
+      quoted = message.dig("reply_to_message", "text").to_s.strip
+      return question if quoted.blank?
+
+      "[Replying to: \"#{quoted.truncate(500)}\"]\n\n#{question}"
     end
 
     # Replies with the reason and returns false when the linked user may not

@@ -66,6 +66,16 @@ class TelegramConnection::UpdateTest < ActiveSupport::TestCase
     assert_equal "And last month?", chat.messages.where(type: "UserMessage").last.content
   end
 
+  test "a reply to an earlier message carries the quoted text to the assistant" do
+    link!(@user)
+    chat = @user.chats.create!(title: "Earlier", source: "telegram")
+
+    process("This one", reply_to: { "message_id" => 9, "text" => "Logged: $170 expense on CIMB" })
+
+    assert_equal "[Replying to: \"Logged: $170 expense on CIMB\"]\n\nThis one",
+      chat.messages.where(type: "UserMessage").last.content
+  end
+
   test "/new with a question starts a fresh chat" do
     link!(@user)
     @user.chats.create!(title: "Earlier", source: "telegram")
@@ -203,9 +213,10 @@ class TelegramConnection::UpdateTest < ActiveSupport::TestCase
       @bot.expects(:send_text).with(CHAT_ID, I18n.t("telegram.replies.#{key}")).once
     end
 
-    def process(text, chat_type: "private", username: nil)
+    def process(text, chat_type: "private", username: nil, reply_to: nil)
       message = { "message_id" => 1, "chat" => { "id" => CHAT_ID, "type" => chat_type }, "from" => { "id" => CHAT_ID, "username" => username } }
       message["text"] = text if text
+      message["reply_to_message"] = reply_to if reply_to
 
       TelegramConnection::Update.new({ "update_id" => 1, "message" => message }, login_url: LOGIN_URL, bot: @bot).process
     end
