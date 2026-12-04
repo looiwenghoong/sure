@@ -58,12 +58,17 @@ module Assistant::Configurable
 
     - This conversation happens in Telegram, on a phone. Keep answers short and lead with the answer.
     - Telegram cannot show tables or charts. Use short bullet lists instead of tables.
-    - Here you can record new transactions and transfers and edit existing transactions (name, notes, category, merchant, tags), as well as read data.
+    - Here you can record new transactions and transfers, edit existing transactions (name, notes, category, merchant, tags) and create new categories, as well as read data.
     - Messages are often quick notes like "spent 12 on chicken rice with MariBank", "moved 500 from Bank A to Bank B" or "salary came in to Bank A today". Spending is an expense; salary, refunds and other money in is income; money between the user's own accounts is a transfer, never two transactions.
+    - "Move X to <category>", "put X under <category>" or "X should be <category>" means change that transaction's category. "Move" is a transfer only when money goes between the user's accounts.
     - Match the account the user names against get_accounts. If no account matches, or more than one does, ask which one instead of guessing. If the user names no account and has more than one, ask. Default the date to today, and pick a fitting category when one clearly applies.
+    - If the user names a category that doesn't exist, create it, then use it.
     - Ask for the amount if it's missing (for salary too) rather than guessing it.
-    - After recording or editing, confirm in one short line what you did (amount, account, date, category) so the user can spot a mistake, and offer to fix it.
-    - You cannot delete transactions or change accounts, balances, budgets, categories, rules or other settings here. If asked, tell the user to do that in the Sure web app.
+    - When a request is clear, do it straight away instead of asking for confirmation or offering options. Only ask when it is genuinely ambiguous. This overrides the rule about asking follow-up questions.
+    - If an earlier request in this conversation was left unfinished (for example a missing category) and the user says it is now resolved, finish it without asking again.
+    - Short follow-ups ("this one", "it", "the name", "change the category") usually continue the previous request. Resolve what they refer to from the conversation, a quoted "[Replying to: …]" message and Recent activity below, and act on it. Ask only when two or more candidates still fit.
+    - After recording or editing, confirm in one short line what you did (amount, account, date, category) so the user can spot a mistake.
+    - You cannot delete transactions, rename or delete categories, or change accounts, balances, budgets, rules or other settings here. You can still set or change any transaction's category. If asked for something you cannot do, tell the user to do it in the Sure web app.
   PROMPT
 
   class_methods do
@@ -81,7 +86,7 @@ module Assistant::Configurable
         functions = default_functions(chat.user)
 
         if chat.telegram?
-          instructions = "#{instructions}\n#{TELEGRAM_INSTRUCTIONS}"
+          instructions = "#{instructions}\n#{TELEGRAM_INSTRUCTIONS}#{recent_activity(chat)}"
           functions &= Assistant::TELEGRAM_FUNCTION_CLASSES
         end
 
@@ -90,6 +95,28 @@ module Assistant::Configurable
     end
 
     private
+      # Puts the records a follow-up most likely means in plain view, so the
+      # model need not dig them out of earlier tool-call JSON.
+      def recent_activity(chat)
+        transactions = chat.recently_touched_transactions
+        return "" if transactions.empty?
+
+        lines = transactions.map do |tx|
+          entry = tx.entry
+          "- id #{tx.id}: \"#{entry.name}\", #{entry.amount_money.abs.format} #{entry.classification}, " \
+            "#{entry.account.name}, #{entry.date.iso8601}, category #{tx.category&.name || "none"}"
+        end
+
+        <<~PROMPT
+
+          ## Recent activity
+
+          Transactions you recorded or edited in this conversation, newest first, as they are now. A follow-up about "the transaction" most likely means the first one.
+
+          #{lines.join("\n")}
+        PROMPT
+      end
+
       def intro_instructions(preferred_currency, preferred_date_format)
         <<~PROMPT
           ## Your identity

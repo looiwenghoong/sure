@@ -79,9 +79,11 @@ Users can also disconnect from Settings → Telegram.
 - **Limited write tools.** Telegram chats only get the tools in
   `Assistant::TELEGRAM_FUNCTION_CLASSES`: everything that reads, plus recording
   transactions and transfers and editing a transaction's name, notes, category,
-  merchant and tags. So "spent 12 on chicken rice with MariBank" or "moved 500
-  from Bank A to Bank B" works, and the bot confirms what it recorded. Deleting
-  transactions and changing accounts, balances, budgets, categories, rules or
+  merchant and tags, and creating new categories. So "spent 12 on chicken rice
+  with MariBank", "moved 500 from Bank A to Bank B" or "move Giant to a new
+  Groceries category" works, and the bot confirms what it recorded. Deleting
+  transactions, renaming or deleting categories, and changing accounts,
+  balances, budgets, rules or
   other settings stay in the web app, because a lost phone is a weaker
   credential than a signed-in browser session. Only accounts the user can
   write to are usable. This applies to the builtin assistant. An

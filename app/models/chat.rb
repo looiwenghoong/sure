@@ -117,6 +117,21 @@ class Chat < ApplicationRecord
     messages.where(type: [ "UserMessage", "AssistantMessage" ])
   end
 
+  # Transactions the assistant created or edited here, newest first, reloaded so
+  # later edits made elsewhere show their current state.
+  def recently_touched_transactions(limit: 5)
+    ids = ToolCall::Function.joins(:message)
+      .where(messages: { chat_id: id }, function_name: %w[create_transaction update_transaction])
+      .order(created_at: :desc)
+      .limit(limit * 4)
+      .filter_map { |call| call.function_result&.dig("transaction", "id") }
+      .uniq
+      .first(limit)
+
+    found = user.family.transactions.where(id: ids).includes(:category, entry: :account).index_by(&:id)
+    ids.filter_map { |tx_id| found[tx_id] }
+  end
+
   def messages_target
     ActionView::RecordIdentifier.dom_id(self, :messages)
   end
