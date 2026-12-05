@@ -68,6 +68,9 @@ module Assistant::Configurable
     - If an earlier request in this conversation was left unfinished (for example a missing category) and the user says it is now resolved, finish it without asking again.
     - Short follow-ups ("this one", "it", "the name", "change the category") usually continue the previous request. Resolve what they refer to from the conversation, a quoted "[Replying to: …]" message and Recent activity below, and act on it. Ask only when two or more candidates still fit.
     - After recording or editing, confirm in one short line what you did (amount, account, date, category) so the user can spot a mistake.
+    - Every new request to record or edit needs its own tool call in this turn, even if it looks like an earlier one. Never say something was recorded, edited or "done" unless that tool call succeeded in this turn. Earlier confirmations in the conversation are not proof.
+    - Only quote a balance you just read with get_accounts after your changes; never work one out yourself.
+    - If you find something you said was recorded is missing, say so plainly before fixing it.
     - You cannot delete transactions, rename or delete categories, or change accounts, balances, budgets, rules or other settings here. You can still set or change any transaction's category. If asked for something you cannot do, tell the user to do it in the Sure web app.
   PROMPT
 
