@@ -6,6 +6,10 @@ require "rails/all"
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
+# Tests read .env.test only; the shared .env carries live keys and model overrides
+# that break test expectations.
+Dotenv::Rails.files.delete(".env") if defined?(Dotenv::Rails) && Dotenv::Rails.env.test?
+
 module Sure
   # Matches Rails::Application::Finisher#setup_default_session_store for Sure::Application
   # ("_#{railtie_name.chomp("_application")}_session" → "_sure_session").
