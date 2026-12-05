@@ -10,7 +10,8 @@ en:
       disconnected: Disconnected. This Telegram account is no longer linked to Sure.
       new_chat: Started a new conversation. What would you like to know?
       help: "Ask a question about your finances in plain language. Commands: /new starts a fresh conversation, /disconnect unlinks your account."
-      text_only: I can only read text messages for now.
+      text_only: I can only read text messages and photos.
+      image_too_large: That image is too large. Please send one under 3.5 MB.
       busy: I'm still working on your last question. Please wait for the answer before sending another.
       account_inactive: Your Sure account is deactivated.
       preview_required: Telegram chat is a preview feature. Turn on preview features in Sure under Settings → Preferences.

@@ -98,7 +98,18 @@ Users can also disconnect from Settings → Telegram.
   app's chat list.
 - **One question at a time.** While an answer is pending, new questions get a
   "still working" reply instead of queueing more LLM calls.
-- **Text only.** Photos, voice notes and files aren't processed yet.
+- **Photos.** Send a receipt or a screenshot of bank transactions (as a photo,
+  or as a JPEG, PNG or WebP file under 3.5 MB), with an optional caption, and
+  the assistant records what it shows. A receipt becomes one expense for its
+  total. Transactions already recorded are skipped. The model must accept image
+  input. Only the latest photo is sent to the model; earlier ones stay in the
+  conversation as "[Photo]". Send one photo at a time, because extra photos in
+  an album get the "still working" reply. Voice notes and other files aren't
+  processed.
+- **Photos aren't stored.** Sure keeps only Telegram's file ID. When answering,
+  it downloads the image into memory, sends it to the AI provider and discards
+  it. Image data is removed from Langfuse traces. The image stays on Telegram's
+  servers and with your AI provider under their own retention policies.
 - **Privacy.** Telegram bot chats aren't end-to-end encrypted, so questions and
   answers pass through Telegram's servers.
 - Telegram conversations also appear in the in-app chat list.

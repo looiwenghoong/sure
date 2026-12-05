@@ -35,7 +35,17 @@ class TelegramConnection::Update
     end
 
     def text
-      message["text"].to_s.strip
+      (message["text"] || message["caption"]).to_s.strip
+    end
+
+    # Telegram lists a photo in several sizes, largest last; an image sent "as a
+    # file" arrives as a document instead.
+    def image_file
+      return @image_file if defined?(@image_file)
+
+      document = message["document"]
+      document = nil unless TelegramConnection::Bot::IMAGE_TYPES.value?(document&.dig("mime_type"))
+      @image_file = Array(message["photo"]).last || document
     end
 
     def connection
@@ -76,7 +86,8 @@ class TelegramConnection::Update
       return unless usable_connection?
 
       question = text.delete_prefix("/new").strip
-      return reply(:text_only) if question.blank?
+      return reply(:text_only) if question.blank? && image_file.nil?
+      return reply(:image_too_large) if image_file && image_file["file_size"].to_i > TelegramConnection::Bot::MAX_IMAGE_BYTES
 
       # Checked on the latest chat, so neither /new nor a rollover can start a
       # second answer while one is still running.
@@ -85,12 +96,14 @@ class TelegramConnection::Update
 
       chat = @starting_new_chat ? nil : connection.active_chat
 
-      content = with_quoted_reply(question)
+      # Only Telegram's file_id is kept; the image is fetched into memory when answering.
+      file_id = image_file&.dig("file_id")
+      content = with_quoted_reply(file_id ? "[Photo] #{question}".strip : question)
 
       if chat
-        UserMessage.create!(chat: chat, content: content, ai_model: Chat.default_model)
+        UserMessage.create!(chat: chat, content: content, ai_model: Chat.default_model, telegram_file_id: file_id)
       else
-        connection.user.chats.start!(content, model: nil, source: "telegram")
+        connection.user.chats.start!(content, model: nil, source: "telegram", telegram_file_id: file_id)
       end
 
       notify_typing

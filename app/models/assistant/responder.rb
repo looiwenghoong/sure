@@ -129,6 +129,7 @@ class Assistant::Responder
         tool_choice: tool_choice,
         messages: openai_messages_payload,
         conversation_history: chat_message_records,
+        image: current_image,
         streamer: streamer,
         previous_response_id: previous_response_id,
         session_id: chat_session_id,
@@ -186,6 +187,10 @@ class Assistant::Responder
     # Raw Message records preceding the current turn — providers that build
     # their own native message shape (Anthropic) consume this directly so they
     # do not have to round-trip through the OpenAI-shaped payload below.
+    def current_image
+      message.image if message.respond_to?(:image)
+    end
+
     def chat_message_records
       complete_chat_messages.reject { |m| m.id == message.id }
     end
@@ -221,6 +226,11 @@ class Assistant::Responder
             }
           end
 
+        elsif chat_message.id == message.id && current_image
+          messages << { role: "user", content: [
+            { type: "text", text: chat_message.content.to_s },
+            { type: "image_url", image_url: { url: current_image.data_url } }
+          ] }
         elsif !chat_message.content.blank?
           messages << { role: chat_message.role, content: chat_message.content || "" }
         end

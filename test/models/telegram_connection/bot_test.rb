@@ -22,6 +22,31 @@ class TelegramConnection::BotTest < ActiveSupport::TestCase
     end
   end
 
+  test "download_image fetches the file into memory as base64" do
+    with_env_overrides(ENV_VARS) do
+      bot = TelegramConnection::Bot.new
+      bot.send(:connection).expects(:post).with("getFile", { file_id: "abc" })
+        .returns(response(200, ok: true, result: { file_path: "photos/file_1.JPG" }))
+      bot.send(:file_connection).expects(:get).with("photos/file_1.JPG")
+        .returns(stub(success?: true, status: 200, body: "jpeg-bytes"))
+
+      image = bot.download_image("abc")
+
+      assert_equal "image/jpeg", image.media_type
+      assert_equal Base64.strict_encode64("jpeg-bytes"), image.data
+    end
+  end
+
+  test "download_image rejects files that are not images" do
+    with_env_overrides(ENV_VARS) do
+      bot = TelegramConnection::Bot.new
+      bot.send(:connection).expects(:post).returns(response(200, ok: true, result: { file_path: "documents/file.pdf" }))
+      bot.send(:file_connection).expects(:get).never
+
+      assert_raises(TelegramConnection::Bot::Error) { bot.download_image("abc") }
+    end
+  end
+
   test "send_markdown posts HTML to sendMessage" do
     with_env_overrides(ENV_VARS) do
       bot = TelegramConnection::Bot.new

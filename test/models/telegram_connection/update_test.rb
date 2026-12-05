@@ -170,6 +170,38 @@ class TelegramConnection::UpdateTest < ActiveSupport::TestCase
     end
   end
 
+  test "a photo keeps only Telegram's file id and uses the caption as the question" do
+    link!(@user)
+
+    assert_enqueued_with(job: AssistantResponseJob) do
+      process(nil, caption: "Lunch receipt", photo: [ { "file_id" => "small", "file_size" => 100 }, { "file_id" => "large", "file_size" => 9_000 } ])
+    end
+
+    message = @user.chats.telegram.last.conversation_messages.ordered.first
+    assert_equal "[Photo] Lunch receipt", message.content
+    assert_equal "large", message.telegram_file_id
+  end
+
+  test "an image sent as a file is accepted but other documents are not" do
+    link!(@user)
+    process(nil, document: { "file_id" => "doc-img", "mime_type" => "image/png", "file_size" => 100 })
+    assert_equal "[Photo]", @user.chats.telegram.last.conversation_messages.ordered.first.content
+
+    expect_reply(:text_only)
+    assert_no_difference "Message.count" do
+      process(nil, document: { "file_id" => "doc-pdf", "mime_type" => "application/pdf", "file_size" => 100 })
+    end
+  end
+
+  test "an oversized photo is refused" do
+    link!(@user)
+    expect_reply(:image_too_large)
+
+    assert_no_difference "Message.count" do
+      process(nil, photo: [ { "file_id" => "huge", "file_size" => TelegramConnection::Bot::MAX_IMAGE_BYTES + 1 } ])
+    end
+  end
+
   test "group chats are ignored entirely" do
     link!(@user)
     @bot.expects(:send_text).never
@@ -213,9 +245,10 @@ class TelegramConnection::UpdateTest < ActiveSupport::TestCase
       @bot.expects(:send_text).with(CHAT_ID, I18n.t("telegram.replies.#{key}")).once
     end
 
-    def process(text, chat_type: "private", username: nil, reply_to: nil)
+    def process(text, chat_type: "private", username: nil, reply_to: nil, **extra)
       message = { "message_id" => 1, "chat" => { "id" => CHAT_ID, "type" => chat_type }, "from" => { "id" => CHAT_ID, "username" => username } }
       message["text"] = text if text
+      message.merge!(extra.transform_keys(&:to_s))
       message["reply_to_message"] = reply_to if reply_to
 
       TelegramConnection::Update.new({ "update_id" => 1, "message" => message }, login_url: LOGIN_URL, bot: @bot).process

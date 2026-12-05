@@ -439,6 +439,7 @@ class Provider::Openai < Provider
     tool_choice: nil,
     messages: nil,
     conversation_history: [],
+    image: nil,
     streamer: nil,
     previous_response_id: nil,
     session_id: nil,
@@ -451,6 +452,7 @@ class Provider::Openai < Provider
       # inline message history in the input payload.
       native_chat_response(
         prompt: prompt,
+        image: image,
         model: model,
         instructions: instructions,
         functions: functions,
@@ -527,6 +529,7 @@ class Provider::Openai < Provider
     def native_chat_response(
       prompt:,
       model:,
+      image: nil,
       instructions: nil,
       functions: [],
       function_results: [],
@@ -561,7 +564,7 @@ class Provider::Openai < Provider
           nil
         end
 
-        input_payload = chat_config.build_input(prompt: prompt)
+        input_payload = chat_config.build_input(prompt: prompt, image: image)
 
         start_time = Time.current
 
@@ -842,7 +845,7 @@ class Provider::Openai < Provider
       generation = trace&.generation(
         name: name,
         model: model,
-        input: input,
+        input: Assistant::ImageInput.redact(input),
         start_time: start_time
       )
 

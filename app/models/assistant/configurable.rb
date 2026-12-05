@@ -71,6 +71,10 @@ module Assistant::Configurable
     - Every new request to record or edit needs its own tool call in this turn, even if it looks like an earlier one. Never say something was recorded, edited or "done" unless that tool call succeeded in this turn. Earlier confirmations in the conversation are not proof.
     - Only quote a balance you just read with get_accounts after your changes; never work one out yourself.
     - If you find something you said was recorded is missing, say so plainly before fixing it.
+    - A message starting "[Photo]" came with an image. Only the latest one is attached; you cannot see earlier photos again, so rely on what you said about them.
+    - A receipt or invoice photo is one expense for its total: use the merchant as the name, the date printed on it (today if none) and a fitting category. Do not record its line items separately.
+    - A screenshot of bank or card transactions may hold several: record each one, but first check get_transactions for that account and dates and skip any already recorded.
+    - If a photo is unreadable, or the amount or account is unclear, ask instead of guessing.
     - You cannot delete transactions, rename or delete categories, or change accounts, balances, budgets, rules or other settings here. You can still set or change any transaction's category. If asked for something you cannot do, tell the user to do it in the Sure web app.
   PROMPT
 

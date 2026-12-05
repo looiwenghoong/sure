@@ -9,6 +9,9 @@ class TelegramConnection::Bot
 
   API_HOST = "https://api.telegram.org".freeze
   MAX_MESSAGE_LENGTH = 4096
+  # Below Anthropic's 5 MB per-image limit once base64-encoded.
+  MAX_IMAGE_BYTES = 3_500_000
+  IMAGE_TYPES = { "jpg" => "image/jpeg", "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp" }.freeze
 
   class << self
     def configured?
@@ -40,6 +43,21 @@ class TelegramConnection::Bot
     TelegramConnection::Markdown.chunks(markdown, limit: MAX_MESSAGE_LENGTH).each do |html|
       call("sendMessage", chat_id: chat_id, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true })
     end
+  end
+
+  # Downloads an image into memory for one request; it is never written anywhere.
+  def download_image(file_id)
+    file_path = call("getFile", file_id: file_id)["file_path"].to_s
+    media_type = IMAGE_TYPES[File.extname(file_path).delete_prefix(".").downcase]
+    raise Error, "Telegram file is not a supported image" unless media_type
+
+    response = file_connection.get(file_path)
+    raise TransientError, "Telegram file download failed: HTTP #{response.status}" unless response.success?
+    raise Error, "Telegram image is too large" if response.body.bytesize > MAX_IMAGE_BYTES
+
+    Assistant::ImageInput.new(media_type: media_type, data: Base64.strict_encode64(response.body))
+  rescue Faraday::Error => e
+    raise TransientError, "Telegram is unavailable (#{e.class})"
   end
 
   def send_text(chat_id, text)
@@ -87,6 +105,13 @@ class TelegramConnection::Bot
       parsed.is_a?(Hash) ? parsed : {}
     rescue JSON::ParserError
       {}
+    end
+
+    def file_connection
+      @file_connection ||= Faraday.new(url: "#{API_HOST}/file/bot#{self.class.token}/") do |faraday|
+        faraday.options.open_timeout = 5
+        faraday.options.timeout = 15
+      end
     end
 
     def connection

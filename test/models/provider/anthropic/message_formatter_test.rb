@@ -11,6 +11,17 @@ class Provider::Anthropic::MessageFormatterTest < ActiveSupport::TestCase
     assert_equal({ role: "user", content: "hi" }, messages.first)
   end
 
+  test "attaches the image to the current user turn" do
+    image = Assistant::ImageInput.new(media_type: "image/jpeg", data: "AAAA")
+
+    messages = Provider::Anthropic::MessageFormatter.new(prompt: "[Photo] receipt", image: image).build
+
+    assert_equal [
+      { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "AAAA" } },
+      { type: "text", text: "[Photo] receipt" }
+    ], messages.last[:content]
+  end
+
   test "skips empty content from history" do
     history = [ stub_user_message("") ]
 

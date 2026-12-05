@@ -16,8 +16,8 @@ class Provider::Openai::ChatConfig
     end
   end
 
-  def build_input(prompt: nil)
-    input_messages = prompt.present? ? [ { role: "user", content: prompt } ] : []
+  def build_input(prompt: nil, image: nil)
+    input_messages = prompt.present? ? [ { role: "user", content: user_content(prompt, image) } ] : []
 
     results = function_results.map do |fn_result|
       # Handle nil explicitly to avoid serializing to "null"
@@ -45,4 +45,10 @@ class Provider::Openai::ChatConfig
 
   private
     attr_reader :functions, :function_results
+
+    def user_content(prompt, image)
+      return prompt unless image
+
+      [ { type: "input_text", text: prompt }, { type: "input_image", image_url: image.data_url } ]
+    end
 end

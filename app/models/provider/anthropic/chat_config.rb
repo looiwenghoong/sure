@@ -6,6 +6,7 @@ class Provider::Anthropic::ChatConfig
     function_results: [],
     tool_choice: nil,
     conversation_history: [],
+    image: nil,
     default_max_tokens: 4096
   )
     @prompt = prompt
@@ -14,6 +15,7 @@ class Provider::Anthropic::ChatConfig
     @function_results = function_results
     @tool_choice = tool_choice
     @conversation_history = conversation_history
+    @image = image
     @default_max_tokens = default_max_tokens
   end
 
@@ -44,6 +46,7 @@ class Provider::Anthropic::ChatConfig
       Provider::Anthropic::MessageFormatter.new(
         prompt: @prompt,
         conversation_history: @conversation_history,
+        image: @image,
         function_results: @function_results
       ).build
     end

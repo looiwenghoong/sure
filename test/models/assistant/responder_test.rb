@@ -43,6 +43,21 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     assert_equal [], Assistant::Responder.group_by_round([])
   end
 
+  test "the current photo is sent as an image part, earlier photos as text only" do
+    image = Assistant::ImageInput.new(media_type: "image/png", data: "AAAA")
+    @chat.messages.create!(type: "UserMessage", content: "[Photo] old", ai_model: "gpt-4.1", telegram_file_id: "old")
+    @message.update!(telegram_file_id: "new")
+    @message.stubs(:image).returns(image)
+
+    payload = @responder.send(:openai_messages_payload)
+
+    assert_includes payload, { role: "user", content: "[Photo] old" }
+    assert_equal [
+      { type: "text", text: "What is my net worth?" },
+      { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } }
+    ], payload.find { |m| m[:content].is_a?(Array) }[:content]
+  end
+
   test "default iteration cap is eight rounds" do
     assert_equal 8, Assistant::Responder::DEFAULT_MAX_TOOL_CALL_ITERATIONS
   end
