@@ -204,7 +204,7 @@ class Assistant::Responder
         if chat_message.tool_calls.any?
           messages << {
             role: chat_message.role,
-            content: chat_message.content || "",
+            content: "",
             tool_calls: chat_message.tool_calls.map(&:to_tool_call)
           }
 
@@ -225,6 +225,10 @@ class Assistant::Responder
               content: content
             }
           end
+
+          # The reply was written after the tools ran; placed before their results,
+          # a closing question ("Want me to check…?") reads as answered and "sure" loses its referent.
+          messages << { role: chat_message.role, content: chat_message.content } if chat_message.content.present?
 
         elsif chat_message.id == message.id && current_image
           messages << { role: "user", content: [

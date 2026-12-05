@@ -62,14 +62,15 @@ class Provider::Anthropic::MessageFormatterTest < ActiveSupport::TestCase
     assert_equal "toolu_1", messages[1][:content].first[:id]
     assert_equal "get_net_worth", messages[1][:content].first[:name]
     assert_equal({ "currency" => "USD" }, messages[1][:content].first[:input])
-    assert_equal "text", messages[1][:content].last[:type]
 
     assert_equal "user", messages[2][:role]
     assert_equal "tool_result", messages[2][:content].first[:type]
     assert_equal "toolu_1", messages[2][:content].first[:tool_use_id]
     assert_equal({ "amount" => 12345, "currency" => "USD" }.to_json, messages[2][:content].first[:content])
 
-    assert_equal({ role: "user", content: "anything else?" }, messages[3])
+    # The reply was written after the tool ran, so it follows the result.
+    assert_equal({ role: "assistant", content: [ { type: "text", text: "Your net worth is $12,345." } ] }, messages[3])
+    assert_equal({ role: "user", content: "anything else?" }, messages[4])
   end
 
   test "renders in-flight function_results as assistant tool_use + user tool_result" do

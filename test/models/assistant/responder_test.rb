@@ -58,6 +58,20 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     ], payload.find { |m| m[:content].is_a?(Array) }[:content]
   end
 
+  test "an assistant reply that used tools comes after the tool results" do
+    reply = @chat.messages.create!(type: "AssistantMessage", content: "Recorded. Want me to check your balance?", ai_model: "gpt-4.1")
+    reply.tool_calls.create!(type: "ToolCall::Function", provider_id: "call_1", provider_call_id: "call_1",
+                             function_name: "get_accounts", function_arguments: {}, function_result: { ok: true })
+    follow_up = @chat.messages.create!(type: "UserMessage", content: "Sure", ai_model: "gpt-4.1")
+
+    roles = Assistant::Responder.new(message: follow_up, instructions: "", function_tool_caller: nil, llm: @llm)
+      .send(:openai_messages_payload).last(4).map { |m| [ m[:role], m[:content] ] }
+
+    assert_equal "tool", roles[1].first
+    assert_equal [ "assistant", "Recorded. Want me to check your balance?" ], roles[2]
+    assert_equal [ "user", "Sure" ], roles[3]
+  end
+
   test "default iteration cap is eight rounds" do
     assert_equal 8, Assistant::Responder::DEFAULT_MAX_TOOL_CALL_ITERATIONS
   end
