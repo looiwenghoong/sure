@@ -1,5 +1,9 @@
 class Assistant::Function::GetAccounts < Assistant::Function
   class << self
+    def balance_sync_wait_seconds
+      5
+    end
+
     def name
       "get_accounts"
     end
@@ -62,6 +66,7 @@ class Assistant::Function::GetAccounts < Assistant::Function
     include_series = params["include_balance_series"] == true
     period = series_period(params)
     as_of_date = Date.current
+    wait_for_balance_syncs
 
     {
       as_of_date: as_of_date,
@@ -96,6 +101,19 @@ class Assistant::Function::GetAccounts < Assistant::Function
   private
     # No balances preload: the series goes through Balance::ChartSeriesBuilder,
     # which runs its own query keyed by account ids.
+    # A recorded transaction only queues the balance recalculation; wait briefly
+    # for it so a balance read right after a write is not the pre-write figure.
+    def wait_for_balance_syncs
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + self.class.balance_sync_wait_seconds
+      # Only syncs a write just queued; a long-running provider sync is not worth stalling the reply for.
+      pending = Sync.visible.where(syncable_type: "Account", syncable_id: user.accessible_accounts.select(:id))
+        .where("syncs.created_at > ?", 30.seconds.ago)
+
+      while pending.exists? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+        sleep 0.25
+      end
+    end
+
     def accounts_scope(_include_series)
       user.accessible_accounts.visible.includes(:account_providers, :accountable)
     end
