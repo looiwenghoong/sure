@@ -37,4 +37,11 @@ class Assistant::TokenEstimatorTest < ActiveSupport::TestCase
     assert Assistant::TokenEstimator.estimate(12345) > 0
     assert Assistant::TokenEstimator.estimate(:symbol) > 0
   end
+
+  test "an image counts as a flat amount, not its base64 length" do
+    part = ->(data) { { role: "user", content: [ { type: "image_url", image_url: { url: "data:image/png;base64,#{data}" } } ] } }
+
+    assert_equal Assistant::TokenEstimator.estimate(part.call("A")), Assistant::TokenEstimator.estimate(part.call("A" * 400_000))
+    assert_operator Assistant::TokenEstimator.estimate(part.call("A")), :>=, Assistant::ImageInput::TOKENS
+  end
 end

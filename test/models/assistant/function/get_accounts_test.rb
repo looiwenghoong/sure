@@ -5,6 +5,8 @@ class Assistant::Function::GetAccountsTest < ActiveSupport::TestCase
     @user = users(:family_admin)
     @family = @user.family
     @fn = Assistant::Function::GetAccounts.new(@user)
+    # Fixture and test-created accounts queue syncs that never run here.
+    Assistant::Function::GetAccounts.stubs(:balance_sync_wait_seconds).returns(0)
   end
 
   test "has correct name" do
@@ -17,6 +19,22 @@ class Assistant::Function::GetAccountsTest < ActiveSupport::TestCase
 
   test "is not in strict mode" do
     refute @fn.to_definition[:strict]
+  end
+
+  test "waits for a pending balance sync before reading balances" do
+    account = @user.accessible_accounts.visible.first
+    sync = Sync.create!(syncable: account)
+    Assistant::Function::GetAccounts.stubs(:balance_sync_wait_seconds).returns(5)
+    account.update_columns(balance: 100)
+
+    @fn.expects(:sleep).once.with do
+      account.update_columns(balance: 42)
+      sync.update_columns(status: "completed")
+    end
+
+    result = @fn.call
+
+    assert_equal 42, result[:accounts].find { |a| a[:id] == account.id }[:balance]
   end
 
   test "returns account ids and omits the balance series by default" do

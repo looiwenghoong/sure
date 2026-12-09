@@ -64,6 +64,7 @@ module Provider::LlmConcept
     tool_choice: nil,
     messages: nil,
     conversation_history: [],
+    image: nil,
     streamer: nil,
     previous_response_id: nil,
     session_id: nil,

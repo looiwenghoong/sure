@@ -8,8 +8,9 @@ class Provider::Anthropic::MessageFormatter
   # - function_results: tool-result entries for the in-flight follow-up call
   #   (the responder feeds these back after executing the tool_use blocks
   #   returned by the previous requests, tagging each with its :round)
-  def initialize(prompt:, conversation_history: [], function_results: [])
+  def initialize(prompt:, conversation_history: [], function_results: [], image: nil)
     @prompt = prompt
+    @image = image
     @conversation_history = conversation_history
     @function_results = function_results
   end
@@ -26,7 +27,7 @@ class Provider::Anthropic::MessageFormatter
       end
     end
 
-    messages << { role: "user", content: @prompt.to_s }
+    messages << { role: "user", content: prompt_content }
 
     # One assistant tool_use turn plus its user tool_result turn per round, in
     # order, so each follow-up request extends the previous one and prompt
@@ -40,6 +41,15 @@ class Provider::Anthropic::MessageFormatter
   end
 
   private
+    def prompt_content
+      return @prompt.to_s unless @image
+
+      [
+        { type: "image", source: { type: "base64", media_type: @image.media_type, data: @image.data } },
+        { type: "text", text: @prompt.to_s }
+      ]
+    end
+
     # ToolCall records have no association-level order; enforce
     # chronological order here so message arrays are deterministic across
     # replays and Anthropic sees tool_use blocks in the order the model
@@ -51,24 +61,17 @@ class Provider::Anthropic::MessageFormatter
     def assistant_history_blocks(assistant_message)
       tool_calls = ordered_tool_calls(assistant_message).select { |tc| tool_call_id(tc).present? }
 
-      blocks = []
-      blocks.concat(tool_calls.map { |tc| tool_use_block_from_record(tc) }) if tool_calls.any?
-      blocks << { type: "text", text: assistant_message.content.to_s } if assistant_message.content.present?
+      text_turn = { role: "assistant", content: [ { type: "text", text: assistant_message.content.to_s } ] }
+      text_turn = nil if assistant_message.content.blank?
 
-      return [] if blocks.empty?
+      return [ text_turn ].compact if tool_calls.empty?
 
-      result = [ { role: "assistant", content: blocks } ]
-
-      # If the assistant turn used tools, Anthropic requires a user turn with
-      # matching tool_result blocks before the next assistant turn.
-      if tool_calls.any?
-        result << {
-          role: "user",
-          content: tool_calls.map { |tc| tool_result_block_from_record(tc) }
-        }
-      end
-
-      result
+      # The reply text was written after the tools ran, so it follows their results.
+      [
+        { role: "assistant", content: tool_calls.map { |tc| tool_use_block_from_record(tc) } },
+        { role: "user", content: tool_calls.map { |tc| tool_result_block_from_record(tc) } },
+        text_turn
+      ].compact
     end
 
     # tool_use_id is required; skip tool_calls missing both identifiers

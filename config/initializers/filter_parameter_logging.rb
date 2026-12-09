@@ -15,6 +15,8 @@ Rails.application.config.filter_parameters += [
   # readable. linking_code binds a mobile SSO login to an account,
   # invite_code opens registration, and access_url is SimpleFIN's credential.
   /\Acode\z/i, :linking_code, :invite_code, :access_url,
+  # Telegram Mini App login data, signed for the user who opened it.
+  :init_data,
   # A device code redeems into tokens on its own, so it is a bearer credential in
   # transit; verification_uri_complete embeds the user code, hence all three.
   :device_code, :user_code, :verification_uri_complete,

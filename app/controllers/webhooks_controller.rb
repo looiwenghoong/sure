@@ -36,6 +36,19 @@ class WebhooksController < ApplicationController
     render json: { error: "Invalid webhook" }, status: :bad_request
   end
 
+  # Telegram signs nothing; it echoes the secret_token given to setWebhook in
+  # this header. The update is handled in a job so Telegram gets its 200 fast
+  # and does not redeliver.
+  def telegram
+    unless TelegramConnection::Bot.valid_webhook_secret?(request.headers["X-Telegram-Bot-Api-Secret-Token"])
+      head :unauthorized
+      return
+    end
+
+    TelegramUpdateJob.perform_later(request.raw_post, telegram_link_url)
+    head :ok
+  end
+
   def stripe
     stripe_provider = Provider::Registry.get_provider(:stripe)
 

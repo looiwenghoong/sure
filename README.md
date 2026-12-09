@@ -49,6 +49,25 @@ Sure is a fully working personal finance app that can be [self hosted with Docke
 Sure can be accessed from a browser, the macOS desktop app, the mobile app, API
 clients, and LLM agents. See [Sure Clients](docs/clients.md) for an overview.
 
+### Telegram assistant (preview)
+
+To chat with the AI assistant from Telegram, create a bot with
+[@BotFather](https://t.me/BotFather), set `TELEGRAM_BOT_TOKEN`,
+`TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` and a public HTTPS `APP_URL`,
+then register the bot's webhook once:
+
+```bash
+# Docker Compose
+docker compose exec web bin/rails telegram:setup
+
+# Local install
+bin/rails telegram:setup   # or: bin/rails telegram:setup URL=https://sure.example.com
+```
+
+Run it again whenever the URL or webhook secret changes. Users then link their
+account by tapping **Connect** in the bot. See the
+[Telegram guide](docs/hosting/telegram.md) for details.
+
 ## Forking and Attribution
 
 This repo is a community fork of the archived Maybe Finance repo.

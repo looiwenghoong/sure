@@ -1,0 +1,9 @@
+<%= content_for :page_title, t(".title") %>
+
+<div class="bg-container rounded-xl shadow-border-xs p-6 space-y-4 text-center">
+  <h1 class="text-lg font-medium text-primary"><%= t(".title") %></h1>
+  <p class="text-sm text-secondary"><%= t(".body") %></p>
+  <% if @bot_username.present? %>
+    <%= render DS::Link.new(text: t(".open_telegram"), href: "https://t.me/#{@bot_username}", variant: :primary, icon: "external-link", full_width: true) %>
+  <% end %>
+</div>

@@ -10,7 +10,7 @@ module LangfuseTraceable
     def create_langfuse_trace(name:, input:, session_id: nil, user_identifier: nil, start_time: nil)
       langfuse_client&.trace(
         name: name,
-        input: input,
+        input: Assistant::ImageInput.redact(input),
         session_id: session_id,
         user_id: user_identifier,
         environment: Rails.env,

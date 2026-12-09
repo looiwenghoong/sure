@@ -87,6 +87,7 @@ en:
     subscriptions: Subscription
     system_health: System Health
     tags: Tags
+    telegram: Telegram
     trades: Trades
     transactions: Transactions
     transfer_matches: Transfer matches

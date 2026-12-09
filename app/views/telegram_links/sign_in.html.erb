@@ -1,0 +1,7 @@
+<%= content_for :page_title, t(".title") %>
+
+<div class="bg-container rounded-xl shadow-border-xs p-6 space-y-4 text-center">
+  <h1 class="text-lg font-medium text-primary"><%= t(".title") %></h1>
+  <p class="text-sm text-secondary"><%= t(".body", account: @login.display_name) %></p>
+  <%= render DS::Button.new(text: t(".sign_in"), href: sign_in_telegram_link_path, method: :post, params: { init_data: @login.init_data }, variant: :primary, full_width: true) %>
+</div>

@@ -1,0 +1,22 @@
+---
+en:
+  settings:
+    telegram:
+      show:
+        page_title: Telegram
+        preview: Preview
+        connect_title: Chat with the assistant on Telegram
+        connect_subtitle: Link your Telegram account to ask the Sure assistant about your finances without opening the app.
+        not_configured: The Telegram bot isn't set up on this server. An administrator needs to set TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME and TELEGRAM_WEBHOOK_SECRET.
+        connect_steps: "Open %{bot} in Telegram, tap Start, then tap Connect and sign in to Sure."
+        open_telegram: Open Telegram
+        connected_account: Telegram account
+        connected_ago: "Connected %{time} ago"
+        disconnect: Disconnect
+        disconnect_confirm: Disconnect Telegram? The bot will stop answering your messages.
+        what_it_can_do_title: How it works
+        read_only: The assistant can read your accounts, transactions, budgets and more. To change anything, use the Sure app.
+        commands: "Send /new to start a fresh conversation and /disconnect to unlink this account."
+        privacy: Telegram bot chats are not end-to-end encrypted, so your questions and the answers pass through Telegram's servers.
+      destroy:
+        disconnected: Telegram disconnected.

@@ -282,6 +282,7 @@ class Provider::Anthropic < Provider
     tool_choice: nil,
     messages: nil,
     conversation_history: [],
+    image: nil,
     streamer: nil,
     previous_response_id: nil,
     session_id: nil,
@@ -296,6 +297,7 @@ class Provider::Anthropic < Provider
         function_results: function_results,
         tool_choice: tool_choice,
         conversation_history: conversation_history,
+        image: image,
         default_max_tokens: default_max_tokens
       )
 
@@ -437,7 +439,7 @@ class Provider::Anthropic < Provider
       generation = trace&.generation(
         name: name,
         model: model,
-        input: input,
+        input: Assistant::ImageInput.redact(input),
         start_time: trace.start_time
       )
 

@@ -17,6 +17,7 @@ class ApplicationController < ActionController::Base
   before_action :detect_os
   before_action :set_default_chat
   before_action :set_active_storage_url_options
+  before_action :resume_telegram_link
 
   helper_method :demo_config, :demo_host_match?, :show_demo_warning?, :current_sidekiq_health
 
@@ -91,6 +92,15 @@ class ApplicationController < ActionController::Base
     def set_default_chat
       @last_viewed_chat = Current.user&.last_viewed_chat
       @chat = @last_viewed_chat
+    end
+
+    # A Telegram Mini App sign-in lands wherever the sign-in path redirects;
+    # send it back to finish linking. TelegramLinksController clears the cookie.
+    def resume_telegram_link
+      return unless Current.user && request.get? && request.format.html? && !is_a?(TelegramLinksController)
+
+      init_data = cookies.signed[TelegramLinksController::PENDING_COOKIE]
+      redirect_to telegram_link_path(init_data: init_data) if init_data.present?
     end
 
     def set_active_storage_url_options

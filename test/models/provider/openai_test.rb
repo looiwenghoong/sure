@@ -1088,6 +1088,26 @@ class Provider::OpenaiTest < ActiveSupport::TestCase
     assert_not_includes tool_call.keys, :extra_content
   end
 
+  test "build_generic_messages logs when history is trimmed down to the latest message" do
+    provider = Provider::Openai.new("test-token", uri_base: "https://example.com/v1", model: "test-model")
+    history = [
+      { role: "user", content: "5.3 on caifan" },
+      { role: "assistant", content: "Which account? " + ("x" * 4000) },
+      { role: "user", content: "Maribank" }
+    ]
+
+    with_env_overrides("LLM_MAX_HISTORY_TOKENS" => "256") do
+      assert_difference -> { DebugLogEntry.where(category: "ai_assistant", level: "warn").count }, 1 do
+        sent = provider.send(:build_generic_messages, prompt: "Maribank", messages: history, family: families(:dylan_family))
+        assert_equal [ "Maribank" ], sent.map { |m| m[:content] }
+      end
+    end
+
+    assert_no_difference -> { DebugLogEntry.count } do
+      provider.send(:build_generic_messages, prompt: "Maribank", messages: history.first(1) + history.last(1))
+    end
+  end
+
   test "build_generic_messages replays each tool round as its own assistant/tool pair" do
     provider = Provider::Openai.new(
       "test-token",

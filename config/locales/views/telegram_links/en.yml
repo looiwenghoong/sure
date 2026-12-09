@@ -1,0 +1,31 @@
+---
+en:
+  telegram_links:
+    show:
+      title: Connect Telegram
+      subtitle: "Link Telegram account %{account} to your Sure account %{email}."
+      warning: "Only continue if %{account} is your Telegram account and you just tapped Connect in Telegram. It will be able to read your finances."
+      confirm: Connect
+      cancel: Cancel
+    launch:
+      title: Connect Telegram
+      opening: Opening…
+      outside_telegram: Open this page from the Connect button in the Sure bot on Telegram.
+    linked:
+      title: Telegram connected
+      body: Go back to Telegram to start chatting with the assistant.
+    sign_in:
+      title: Sign in to connect Telegram
+      body: "Sign in to Sure to link Telegram account %{account}. This window closes once you're connected."
+      sign_in: Sign in
+    invalid:
+      title: This link didn't work
+      body: Open the Sure bot in Telegram and tap Connect again.
+      open_telegram: Open Telegram
+    linked_elsewhere:
+      title: Already linked
+      body: "Telegram account %{account} is already linked to another Sure user. Send /disconnect to the bot from that account first."
+      back: Back to Sure
+    create:
+      invalid: This link didn't work. Tap Connect in Telegram again.
+      linked_elsewhere: This Telegram account is already linked to another Sure user.

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_100100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -427,6 +427,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_100100) do
     t.jsonb "error"
     t.string "instructions"
     t.string "latest_assistant_response_id"
+    t.string "source", default: "web", null: false
     t.string "title", null: false
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
@@ -1743,6 +1744,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_100100) do
     t.string "provider_id"
     t.boolean "reasoning", default: false
     t.string "status", default: "complete", null: false
+    t.string "telegram_file_id"
     t.string "type", null: false
     t.datetime "updated_at", null: false
     t.index ["chat_id"], name: "index_messages_on_chat_id"
@@ -2794,6 +2796,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_100100) do
     t.index ["family_id", "name"], name: "index_tags_on_family_id_and_name", unique: true
   end
 
+  create_table "telegram_connections", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "linked_at", null: false
+    t.bigint "telegram_chat_id", null: false
+    t.string "telegram_username"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["telegram_chat_id"], name: "index_telegram_connections_on_telegram_chat_id", unique: true
+    t.index ["user_id"], name: "index_telegram_connections_on_user_id", unique: true
+  end
+
   create_table "tool_calls", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.jsonb "extra_content"
@@ -3356,6 +3369,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_100100) do
   add_foreign_key "syncs", "syncs", column: "parent_id"
   add_foreign_key "taggings", "tags"
   add_foreign_key "tags", "families"
+  add_foreign_key "telegram_connections", "users"
   add_foreign_key "tool_calls", "messages"
   add_foreign_key "trade_republic_accounts", "trade_republic_items"
   add_foreign_key "trade_republic_items", "families"

@@ -445,6 +445,7 @@ Rails.application.routes.draw do
     end
     resources :sso_identities, only: :destroy
     resources :api_keys, only: [ :index, :show, :new, :create, :destroy ]
+    resource :telegram, controller: "telegram", only: %i[show destroy]
     resource :mcp, controller: "mcp", only: :show do
       delete "tokens/:token_id", to: "mcp#revoke", as: :revoke_token
     end
@@ -1071,10 +1072,16 @@ Rails.application.routes.draw do
     end
   end
 
+  # Telegram's login_url button lands here with signed account data.
+  resource :telegram_link, path: "telegram/link", only: %i[show create] do
+    post :sign_in
+  end
+
   namespace :webhooks do
     post "plaid"
     post "plaid_eu"
     post "stripe"
+    post "telegram"
   end
 
   get "redis-configuration-error", to: "pages#redis_configuration_error"

@@ -1,0 +1,9 @@
+<%= content_for :page_title, t(".title") %>
+
+<div class="bg-container rounded-xl shadow-border-xs p-6 space-y-4 text-center" data-controller="telegram-close" data-telegram-close-auto-value="true">
+  <div class="flex justify-center">
+    <%= render DS::FilledIcon.new(icon: "check", size: "md", rounded: true) %>
+  </div>
+  <h1 class="text-lg font-medium text-primary"><%= t(".title") %></h1>
+  <p class="text-sm text-secondary"><%= t(".body") %></p>
+</div>

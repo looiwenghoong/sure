@@ -32,18 +32,21 @@ class Chat < ApplicationRecord
   has_one :viewer, class_name: "User", foreign_key: :last_viewed_chat_id, dependent: :nullify # "Last chat user has viewed"
   has_many :messages, dependent: :destroy
 
+  enum :source, { web: "web", telegram: "telegram" }, default: "web", validate: true
+
   validates :title, presence: true
 
   scope :ordered, -> { order(created_at: :desc) }
 
   class << self
-    def start!(prompt, model:)
+    def start!(prompt, model:, source: "web", telegram_file_id: nil)
       # Ensure we have a valid model by using the default if none provided
       effective_model = model.presence || default_model
 
       create!(
+        source: source,
         title: generate_title(prompt),
-        messages: [ UserMessage.new(content: prompt, ai_model: effective_model) ]
+        messages: [ UserMessage.new(content: prompt, ai_model: effective_model, telegram_file_id: telegram_file_id) ]
       )
     end
 
@@ -112,6 +115,21 @@ class Chat < ApplicationRecord
 
   def conversation_messages
     messages.where(type: [ "UserMessage", "AssistantMessage" ])
+  end
+
+  # Transactions the assistant created or edited here, newest first, reloaded so
+  # later edits made elsewhere show their current state.
+  def recently_touched_transactions(limit: 5)
+    ids = ToolCall::Function.joins(:message)
+      .where(messages: { chat_id: id }, function_name: %w[create_transaction update_transaction])
+      .order(created_at: :desc)
+      .limit(limit * 4)
+      .filter_map { |call| call.function_result&.dig("transaction", "id") }
+      .uniq
+      .first(limit)
+
+    found = user.family.transactions.where(id: ids).includes(:category, entry: :account).index_by(&:id)
+    ids.filter_map { |tx_id| found[tx_id] }
   end
 
   def messages_target

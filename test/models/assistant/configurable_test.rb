@@ -107,4 +107,58 @@ class AssistantConfigurableTest < ActiveSupport::TestCase
     assert_includes config[:instructions],
       "Never mention internal tool or function names in your responses"
   end
+
+  test "telegram chats get read and transaction-entry tools and channel instructions" do
+    chat = chats(:one)
+    chat.update!(source: "telegram")
+
+    config = Assistant.config_for(chat)
+
+    assert_not_empty config[:functions]
+    assert config[:functions].all? { |fn| Assistant::TELEGRAM_FUNCTION_CLASSES.include?(fn) }
+    assert_includes config[:functions], Assistant::Function::CreateTransfer
+    assert_includes config[:functions], Assistant::Function::UpdateTransaction
+    assert_includes config[:functions], Assistant::Function::CreateCategory
+    assert_not_includes config[:functions], Assistant::Function::DeleteCategory
+    assert_not_includes config[:functions], Assistant::Function::DeleteTransaction
+    assert_not_includes config[:functions], Assistant::Function::SetOpeningBalance
+    assert_includes config[:instructions], Assistant::Configurable::TELEGRAM_INSTRUCTIONS
+  end
+
+  test "telegram chats list transactions the assistant recorded or edited, newest first" do
+    chat = chats(:one)
+    chat.update!(source: "telegram")
+    older = transactions(:one)
+    newer = chat.user.family.transactions.where.not(id: older.id).first
+    record_tool_call(chat, "create_transaction", older, at: 2.minutes.ago)
+    record_tool_call(chat, "update_transaction", newer, at: 1.minute.ago)
+
+    instructions = Assistant.config_for(chat)[:instructions]
+
+    assert_includes instructions, "## Recent activity"
+    assert_operator instructions.index("id #{newer.id}"), :<, instructions.index("id #{older.id}")
+    assert_includes instructions, "\"#{older.entry.name}\", #{older.entry.amount_money.abs.format} #{older.entry.classification}"
+  end
+
+  test "telegram chats without recorded transactions get no recent activity" do
+    chat = chats(:one)
+    chat.update!(source: "telegram")
+
+    assert_not_includes Assistant.config_for(chat)[:instructions], "## Recent activity"
+  end
+
+  test "web chats keep the full tool set without Telegram instructions" do
+    config = Assistant.config_for(chats(:one))
+
+    assert config[:functions].any? { |fn| Assistant::TELEGRAM_FUNCTION_CLASSES.exclude?(fn) }
+    assert_not_includes config[:instructions], Assistant::Configurable::TELEGRAM_INSTRUCTIONS
+  end
+
+  private
+    def record_tool_call(chat, name, transaction, at:)
+      message = AssistantMessage.create!(chat: chat, content: "Done", ai_model: "gpt-4.1", created_at: at)
+      ToolCall::Function.create!(message: message, provider_id: SecureRandom.uuid, provider_call_id: SecureRandom.uuid,
+        function_name: name, function_arguments: {}, created_at: at,
+        function_result: { "success" => true, "transaction" => { "id" => transaction.id } })
+    end
 end

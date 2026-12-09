@@ -439,6 +439,7 @@ class Provider::Openai < Provider
     tool_choice: nil,
     messages: nil,
     conversation_history: [],
+    image: nil,
     streamer: nil,
     previous_response_id: nil,
     session_id: nil,
@@ -451,6 +452,7 @@ class Provider::Openai < Provider
       # inline message history in the input payload.
       native_chat_response(
         prompt: prompt,
+        image: image,
         model: model,
         instructions: instructions,
         functions: functions,
@@ -527,6 +529,7 @@ class Provider::Openai < Provider
     def native_chat_response(
       prompt:,
       model:,
+      image: nil,
       instructions: nil,
       functions: [],
       function_results: [],
@@ -561,7 +564,7 @@ class Provider::Openai < Provider
           nil
         end
 
-        input_payload = chat_config.build_input(prompt: prompt)
+        input_payload = chat_config.build_input(prompt: prompt, image: image)
 
         start_time = Time.current
 
@@ -661,7 +664,8 @@ class Provider::Openai < Provider
           prompt: prompt,
           instructions: instructions,
           function_results: function_results,
-          messages: messages
+          messages: messages,
+          family: family
         )
 
         tools = build_generic_tools(functions)
@@ -726,7 +730,7 @@ class Provider::Openai < Provider
       end
     end
 
-    def build_generic_messages(prompt:, instructions: nil, function_results: [], messages: nil)
+    def build_generic_messages(prompt:, instructions: nil, function_results: [], messages: nil, family: nil)
       payload = []
 
       # Add system message if instructions present
@@ -739,7 +743,20 @@ class Provider::Openai < Provider
       # LocalAI) don't silently truncate. tool_call/tool_result pairs are
       # preserved atomically by HistoryTrimmer.
       if messages.present?
-        trimmed = Assistant::HistoryTrimmer.new(messages, max_tokens: max_history_tokens(instructions: instructions)).call
+        budget = max_history_tokens(instructions: instructions)
+        trimmed = Assistant::HistoryTrimmer.new(messages, max_tokens: budget).call
+        # Logged once per turn (tool-round follow-ups rebuild the same history).
+        if function_results.blank? && trimmed.size == 1 && messages.size > 1
+          DebugLogEntry.capture(
+            category: "ai_assistant",
+            level: "warn",
+            message: "Chat history trimmed to the latest message; the assistant has no conversation context. Raise LLM_CONTEXT_WINDOW.",
+            source: self.class.name,
+            provider_key: "openai",
+            family: family,
+            metadata: { context_window: context_window, history_budget: budget, dropped_messages: messages.size - 1 }
+          )
+        end
         payload.concat(trimmed)
       elsif prompt.present?
         payload << { role: "user", content: prompt }
@@ -828,7 +845,7 @@ class Provider::Openai < Provider
       generation = trace&.generation(
         name: name,
         model: model,
-        input: input,
+        input: Assistant::ImageInput.redact(input),
         start_time: start_time
       )
 

@@ -1,0 +1,61 @@
+<%= content_for :page_title, t(".page_title") %>
+
+<div class="space-y-4">
+  <div class="bg-container rounded-xl shadow-border-xs p-4">
+    <div class="space-y-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-medium text-primary"><%= t(".connect_title") %></h3>
+          <%= render DS::Pill.new(label: t(".preview")) %>
+        </div>
+        <p class="text-sm text-secondary"><%= t(".connect_subtitle") %></p>
+      </div>
+
+      <% if !@configured %>
+        <%= render DS::Alert.new(variant: :warning, message: t(".not_configured")) %>
+      <% elsif @connection %>
+        <div class="flex items-center justify-between gap-3 p-3 bg-surface-inset rounded-lg">
+          <div class="flex items-center gap-3">
+            <%= render DS::FilledIcon.new(icon: "send", size: "md", rounded: true) %>
+            <div class="text-sm space-y-0.5">
+              <p class="font-medium text-primary">
+                <%= @connection.telegram_username.present? ? "@#{@connection.telegram_username}" : t(".connected_account") %>
+              </p>
+              <p class="text-secondary"><%= t(".connected_ago", time: time_ago_in_words(@connection.linked_at)) %></p>
+            </div>
+          </div>
+          <%= render DS::Button.new(
+            text: t(".disconnect"),
+            href: settings_telegram_path,
+            method: :delete,
+            variant: :outline,
+            size: :sm,
+            data: { turbo_confirm: t(".disconnect_confirm") }
+          ) %>
+        </div>
+      <% else %>
+        <div class="space-y-3">
+          <p class="text-sm text-secondary"><%= t(".connect_steps", bot: "@#{@bot_username}") %></p>
+          <%= render DS::Link.new(
+            text: t(".open_telegram"),
+            href: "https://t.me/#{@bot_username}",
+            variant: :primary,
+            icon: "external-link",
+            target: "_blank"
+          ) %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="bg-container rounded-xl shadow-border-xs p-4">
+    <div class="space-y-2">
+      <h4 class="text-sm font-medium text-primary"><%= t(".what_it_can_do_title") %></h4>
+      <ul class="list-disc pl-5 space-y-1 text-sm text-secondary">
+        <li><%= t(".read_only") %></li>
+        <li><%= t(".commands") %></li>
+        <li><%= t(".privacy") %></li>
+      </ul>
+    </div>
+  </div>
+</div>
