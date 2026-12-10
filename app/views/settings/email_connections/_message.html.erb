@@ -1,0 +1,13 @@
+<%# locals: (message:) %>
+<li class="flex items-center justify-between gap-3 py-2">
+  <div class="min-w-0">
+    <p class="text-primary truncate"><%= message.subject.presence || message.sender %></p>
+    <p class="text-secondary truncate">
+      <%= message.sender %> · <%= l(message.received_at || message.created_at, format: :short) %>
+    </p>
+  </div>
+  <%= render DS::Pill.new(
+    label: t("settings.email_connections.message.statuses.#{message.status}"),
+    tone: { pending: :neutral, recorded: :success, matched_existing: :info, low_confidence: :warning, skipped: :neutral, failed: :error }.fetch(message.status.to_sym)
+  ) %>
+</li>

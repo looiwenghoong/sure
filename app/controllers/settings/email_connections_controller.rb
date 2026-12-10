@@ -2,9 +2,10 @@ class Settings::EmailConnectionsController < ApplicationController
   layout "settings"
 
   before_action :require_preview_features!
-  before_action :set_connection, only: %i[update destroy]
+  before_action :set_connection, only: %i[emails update destroy]
 
-  RECENT_MESSAGES = 10
+  RECENT_MESSAGES = 5
+  MESSAGES_PER_PAGE = 10
 
   def index
     @breadcrumbs = [
@@ -14,6 +15,16 @@ class Settings::EmailConnectionsController < ApplicationController
     @gmail_configured = EmailConnection::Gmail.configured?
     @connections = Current.user.email_connections.includes(email_senders: :account).order(:created_at)
     @accounts = Current.family.accounts.writable_by(Current.user).visible.alphabetically
+  end
+
+  # Every email Sure has seen from this mailbox's watched senders, newest first.
+  def emails
+    @breadcrumbs = [
+      [ t("breadcrumbs.home"), root_path ],
+      [ t("breadcrumbs.email_connections"), settings_email_connections_path ],
+      [ @connection.email_address, nil ]
+    ]
+    @pagy, @messages = pagy(@connection.email_messages.recent, limit: safe_per_page(MESSAGES_PER_PAGE))
   end
 
   # Sends the user to Google's consent screen.

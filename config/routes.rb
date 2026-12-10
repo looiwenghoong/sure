@@ -448,6 +448,7 @@ Rails.application.routes.draw do
     resource :telegram, controller: "telegram", only: %i[show destroy]
     resources :email_connections, only: %i[index new update destroy] do
       get :gmail_callback, on: :collection
+      get :emails, on: :member
       resources :email_senders, only: %i[new create update destroy] do
         get :search, on: :collection
       end

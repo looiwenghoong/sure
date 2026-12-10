@@ -49,7 +49,16 @@ en:
         add_sender: Set up
         no_accounts: Add an account you can edit before choosing senders.
         activity_title: Recent emails
-        message_statuses:
+        activity_subtitle: "Latest emails read from %{email}."
+        view_more: View more
+        view_more_label: "View all emails from %{email}"
+      emails:
+        page_title: Imported emails
+        title: Imported emails
+        subtitle: "Every email Sure read from %{email}, newest first."
+        empty: No emails read yet.
+      message:
+        statuses:
           pending: Waiting to be read
           recorded: Recorded
           matched_existing: Already recorded

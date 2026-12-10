@@ -27,6 +27,40 @@ class Settings::EmailConnectionsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Card purchase RM 23.50"
   end
 
+  test "shows the five latest emails with a link to all of them" do
+    6.times { |i| @connection.email_messages.create!(message_id: "<extra-#{i}@bank.example>", sender: "alerts@bank.example", subject: "Extra #{i}", status: "skipped") }
+
+    get settings_email_connections_path
+
+    assert_response :success
+    assert_includes response.body, "Extra 5"
+    assert_not_includes response.body, "Card purchase RM 23.50"
+    assert_includes response.body, emails_settings_email_connection_path(@connection)
+  end
+
+  test "lists every email of a mailbox ten per page" do
+    11.times { |i| @connection.email_messages.create!(message_id: "<page-#{i}@bank.example>", sender: "alerts@bank.example", subject: "Paged #{i}", status: "skipped") }
+
+    get emails_settings_email_connection_path(@connection)
+    assert_response :success
+    assert_includes response.body, "Paged 10"
+    assert_not_includes response.body, "Card purchase RM 23.50"
+
+    get emails_settings_email_connection_path(@connection, page: 2)
+    assert_response :success
+    assert_includes response.body, "Card purchase RM 23.50"
+  end
+
+  test "cannot list another user's emails" do
+    member = users(:family_member)
+    member.update!(preferences: (member.preferences || {}).merge("preview_features_enabled" => true))
+    sign_in member
+
+    get emails_settings_email_connection_path(@connection)
+
+    assert_response :not_found
+  end
+
   test "shows an empty state without mailboxes" do
     @connection.destroy!
 

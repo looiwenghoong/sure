@@ -1,0 +1,20 @@
+<%= content_for :page_title, t(".page_title") %>
+
+<div class="bg-container rounded-xl shadow-border-xs p-4 space-y-4">
+  <div class="space-y-1">
+    <h3 class="text-sm font-medium text-primary"><%= t(".title") %></h3>
+    <p class="text-sm text-secondary"><%= t(".subtitle", email: @connection.email_address) %></p>
+  </div>
+
+  <% if @messages.any? %>
+    <ul class="divide-y divide-primary text-sm">
+      <%= render partial: "settings/email_connections/message", collection: @messages %>
+    </ul>
+  <% else %>
+    <p class="text-sm text-secondary"><%= t(".empty") %></p>
+  <% end %>
+
+  <% if @pagy.pages > 1 %>
+    <%= render "shared/pagination", pagy: @pagy %>
+  <% end %>
+</div>
