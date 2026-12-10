@@ -25,11 +25,21 @@ class EmailRecordedNoticeJob < ApplicationJob
     entry = email.entry
     return unless telegram && entry && email.recorded? && TelegramConnection::Bot.configured?
 
-    text = I18n.t(
-      "telegram.replies.email_recorded.#{entry.amount.negative? ? "income" : "expense"}",
-      locale: telegram.locale, amount: entry.amount_money.abs.format, name: entry.name, account: entry.account.name,
-      category: entry.transaction&.category&.name || I18n.t("models.category.uncategorized", locale: telegram.locale)
-    )
-    TelegramConnection::Bot.new.send_text(telegram.telegram_chat_id, text)
+    TelegramConnection::Bot.new.send_text(telegram.telegram_chat_id, notice(entry, telegram.locale))
   end
+
+  private
+    def notice(entry, locale)
+      amount = entry.amount_money.abs.format
+      if (transfer = entry.transaction&.transfer)
+        return I18n.t("telegram.replies.email_recorded.transfer", locale:, amount:, from: transfer.from_account.name, to: transfer.to_account.name)
+      end
+
+      kind = if entry.amount.negative? then "income" elsif entry.transaction&.funds_movement? then "own_account" else "expense" end
+      I18n.t(
+        "telegram.replies.email_recorded.#{kind}",
+        locale:, amount:, name: entry.name, account: entry.account.name,
+        category: entry.transaction&.category&.name || I18n.t("models.category.uncategorized", locale:)
+      )
+    end
 end

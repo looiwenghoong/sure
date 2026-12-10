@@ -6,6 +6,7 @@ class EmailConnection < ApplicationRecord
 
   belongs_to :user
   has_many :email_senders, dependent: :destroy
+  has_many :email_payees, dependent: :destroy
   has_many :email_messages, dependent: :destroy
 
   enum :provider, { gmail: "gmail" }, validate: true
@@ -16,7 +17,8 @@ class EmailConnection < ApplicationRecord
 
   FoundSender = Data.define(:address, :name, :count, :subject, :received_at)
   FoundCard = Data.define(:last4, :count, :last_seen)
-  FoundCards = Data.define(:emails, :cards, :unnumbered)
+  FoundPayee = Data.define(:last4, :label, :count)
+  FoundCards = Data.define(:emails, :cards, :unnumbered, :payees)
 
   # Used when the user searches without keywords.
   SENDER_SUGGESTION_QUERY = "newer_than:90d (transaction OR payment OR purchase OR receipt OR debit OR credit OR transfer)".freeze
@@ -118,9 +120,12 @@ class EmailConnection < ApplicationRecord
     emails = fetch_each(ids) { |id| card_number_in(client, id) }
 
     cards = emails.select(&:first).group_by(&:first)
-      .map { |number, seen| FoundCard.new(last4: number, count: seen.size, last_seen: seen.filter_map(&:last).max) }
+      .map { |number, seen| FoundCard.new(last4: number, count: seen.size, last_seen: seen.filter_map { |_, sent_at| sent_at }.max) }
       .sort_by { |card| [ -card.count, card.last4 ] }
-    FoundCards.new(emails: emails.size, cards: cards, unnumbered: emails.count { |number, _| number.nil? })
+    payees = emails.filter_map { |_, _, payee| payee }.group_by(&:last)
+      .map { |last4, seen| FoundPayee.new(last4: last4, label: seen.first.first, count: seen.size) }
+      .sort_by { |payee| [ -payee.count, payee.last4 ] }
+    FoundCards.new(emails: emails.size, cards: cards, unnumbered: emails.count { |number, _| number.nil? }, payees: payees)
   rescue Gmail::Error => e
     record_gmail_failure!(e)
     raise
@@ -149,7 +154,8 @@ class EmailConnection < ApplicationRecord
 
     def card_number_in(client, id)
       mail = client.raw_message(id)
-      [ EmailSender.card_number(Gmail.body_text(mail)), mail.date&.to_time ]
+      text = Gmail.body_text(mail)
+      [ EmailSender.card_number(text), mail.date&.to_time, EmailSender.payee(text) ]
     rescue Gmail::NotFoundError
       nil
     end

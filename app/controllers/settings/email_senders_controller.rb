@@ -6,6 +6,7 @@ class Settings::EmailSendersController < ApplicationController
   before_action :set_sender, only: %i[update destroy]
 
   NO_NUMBER = "none".freeze
+  OUTSIDE_SURE = "outside".freeze
 
   # Renders into the sender search frame on the settings page.
   def search
@@ -40,6 +41,10 @@ class Settings::EmailSendersController < ApplicationController
     # row for emails without a number.
     found = Array(@cards&.cards).index_by(&:last4)
     @rows = (found.keys | @routes.keys.compact).map { |last4| [ last4, found[last4] ] } << [ nil, nil ]
+
+    payees = @connection.email_payees.where(pattern: @sender.pattern).index_by(&:last4)
+    found_payees = Array(@cards&.payees).index_by(&:last4)
+    @payee_rows = (found_payees.keys | payees.keys).map { |last4| [ last4, found_payees[last4], payees[last4] ] }
   end
 
   # Saves one route per card chosen, as routes[<last4 or "none">] = account id.
@@ -54,6 +59,7 @@ class Settings::EmailSendersController < ApplicationController
         route = @connection.email_senders.find_or_initialize_by(pattern: pattern, account_last4: last4 == NO_NUMBER ? nil : last4)
         route.update!(account_id: account_id, enabled: true)
       end
+      save_payees(pattern)
     end
 
     redirect_to settings_email_connections_path, notice: t(".added", pattern: pattern.strip.downcase)
@@ -74,6 +80,17 @@ class Settings::EmailSendersController < ApplicationController
   private
     def set_connection
       @connection = Current.user.email_connections.find(params[:email_connection_id])
+    end
+
+    # payees[<last4>] = account id, OUTSIDE_SURE, or blank to count money
+    # sent there as spending again.
+    def save_payees(pattern)
+      params.fetch(:payees, {}).to_unsafe_h.each do |last4, choice|
+        payee = @connection.email_payees.find_or_initialize_by(pattern: pattern.strip.downcase, last4: last4)
+        next payee.destroy! if choice.blank?
+
+        payee.update!(account_id: choice == OUTSIDE_SURE ? nil : choice)
+      end
     end
 
     def set_sender

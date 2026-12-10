@@ -16,6 +16,15 @@ class EmailRecordedNoticeJobTest < ActiveJob::TestCase
     EmailRecordedNoticeJob.perform_now(@email)
   end
 
+  test "names both accounts for a transfer" do
+    transfer = Transfer::Creator.new(family: @user.family, source_account_id: accounts(:depository).id,
+      destination_account_id: accounts(:credit_card).id, date: Date.current, amount: 23.5).create
+    @email.update!(entry: transfer.outflow_transaction.entry)
+    TelegramConnection::Bot.any_instance.expects(:send_text).with(42, all_of(includes("transferred"), includes("Checking Account"), includes(accounts(:credit_card).name)))
+
+    EmailRecordedNoticeJob.perform_now(@email)
+  end
+
   test "sends nothing without a linked Telegram account" do
     @user.telegram_connection.destroy!
     TelegramConnection::Bot.any_instance.expects(:send_text).never

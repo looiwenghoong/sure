@@ -12,6 +12,12 @@ en:
         set_up: Set up
         set_up_label: "Set up %{address}"
       new:
+        payees_title: Money sent to
+        payees_subtitle: Choose your own accounts so transfers to them aren't counted as spending.
+        payee: "%{name} ending %{last4}"
+        payee_unnamed: Account
+        payee_spending: Someone else (spending)
+        payee_outside: My account, not in Sure
         page_title: Set up a sender
         subtitle: Choose the account for each card or account this sender emails you about.
         found:

@@ -20,3 +20,5 @@ en:
       email_recorded:
         expense: "Recorded from email: %{amount} spent at %{name}, in %{account} (%{category})."
         income: "Recorded from email: %{amount} received from %{name}, in %{account} (%{category})."
+        transfer: "Recorded from email: %{amount} transferred from %{from} to %{to}."
+        own_account: "Recorded from email: %{amount} moved from %{account} to your %{name} account (not counted as spending)."

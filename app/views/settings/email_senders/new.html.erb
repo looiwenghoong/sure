@@ -43,6 +43,29 @@
         <% end %>
       </ul>
 
+      <% if @payee_rows.any? %>
+        <div class="space-y-1">
+          <h4 class="text-sm font-medium text-primary"><%= t(".payees_title") %></h4>
+          <p class="text-sm text-secondary"><%= t(".payees_subtitle") %></p>
+        </div>
+        <ul class="divide-y divide-primary text-sm">
+          <% @payee_rows.each do |last4, found, saved| %>
+            <li class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-3">
+              <div class="min-w-0">
+                <%= label_tag "payees_#{last4}", t(".payee", name: found&.label.presence || t(".payee_unnamed"), last4: last4), class: "font-medium text-primary" %>
+                <p class="text-secondary"><%= found ? t(".emails", count: found.count) : t(".not_seen") %></p>
+              </div>
+              <%= select_tag "payees[#{last4}]",
+                    options_for_select([ [ t(".payee_outside"), Settings::EmailSendersController::OUTSIDE_SURE ] ], saved && !saved.account_id ? Settings::EmailSendersController::OUTSIDE_SURE : nil) +
+                      options_from_collection_for_select(@accounts, :id, :name, saved&.account_id),
+                    id: "payees_#{last4}",
+                    include_blank: t(".payee_spending"),
+                    class: "appearance-none bg-container border border-primary rounded-md px-3 py-2 text-sm text-primary focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none sm:w-64" %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+
       <p class="text-xs text-secondary"><%= t(".privacy") %></p>
 
       <div class="flex justify-end gap-2">

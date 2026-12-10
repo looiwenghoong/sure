@@ -10,6 +10,10 @@ class EmailSender < ApplicationRecord
   # account word count, so "Mobile No. ending 1234" (a payee) is ignored.
   CARD_NUMBER = %r{\b(?:card|a/c|acct|account)(?:\s+(?:no\.?|number))?(?:\s+ending(?:\s+(?:in|with))?)?\s*:?\s*(?:[x*•.…-]+\s*)*(\d{4})\b}i
 
+  # "To: standard chartered A/C ending 2293": where a transfer went, with the
+  # words naming the bank.
+  PAYEE = %r{\bTo:\s*(?:your\s+)?(.{0,40}?)\s*(?:a/c|acct|account)\s+ending\s*:?\s*(?:[x*•.…-]+\s*)*(\d{4})\b}i
+
   belongs_to :email_connection
   belongs_to :account
 
@@ -28,6 +32,12 @@ class EmailSender < ApplicationRecord
   # A/C ending 2293"), so later numbers are payees, not the user's cards.
   def self.card_number(text)
     text.to_s[CARD_NUMBER, 1]
+  end
+
+  # [bank words, last four digits] of the account money was sent to, unless
+  # that is the user's own account the email is about (money received).
+  def self.payee(text)
+    text.to_s.scan(PAYEE).find { |_, last4| last4 != card_number(text) }&.then { |label, last4| [ label.strip, last4 ] }
   end
 
   # Domain patterns include the "@", so "@bank.com" does not match "x@evilbank.com".

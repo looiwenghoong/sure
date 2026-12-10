@@ -49,6 +49,12 @@ class EmailSenderTest < ActiveSupport::TestCase
     }.each { |text, number| assert_equal number, EmailSender.card_number(text), text }
   end
 
+  test "reads where a transfer went, not the account it came from" do
+    assert_equal [ "Looi cimb", "6387" ], EmailSender.payee("From: Me A/C ending 0016 To: Looi cimb A/C ending 6387")
+    assert_nil EmailSender.payee("From: Someone To: Your DBS/ POSB account ending 0016")
+    assert_nil EmailSender.payee("Paid at Cafe on your debit card ending 1111")
+  end
+
   test "routes one sender to several accounts by card number" do
     @connection.email_senders.create!(pattern: "alerts@bank.example", account_last4: "9999", account: accounts(:credit_card))
 

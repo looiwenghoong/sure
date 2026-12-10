@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -656,6 +656,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_090000) do
     t.index ["email_connection_id", "message_id"], name: "index_email_messages_on_email_connection_id_and_message_id", unique: true
     t.index ["email_connection_id"], name: "index_email_messages_on_email_connection_id"
     t.index ["entry_id"], name: "index_email_messages_on_entry_id"
+  end
+
+  create_table "email_payees", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "account_id"
+    t.datetime "created_at", null: false
+    t.uuid "email_connection_id", null: false
+    t.string "last4", null: false
+    t.string "pattern", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_email_payees_on_account_id"
+    t.index ["email_connection_id", "pattern", "last4"], name: "index_email_payees_on_connection_pattern_last4", unique: true
+    t.index ["email_connection_id"], name: "index_email_payees_on_email_connection_id"
   end
 
   create_table "email_senders", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3272,6 +3284,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_090000) do
   add_foreign_key "email_connections", "users", on_delete: :cascade
   add_foreign_key "email_messages", "email_connections", on_delete: :cascade
   add_foreign_key "email_messages", "entries", on_delete: :nullify
+  add_foreign_key "email_payees", "accounts", on_delete: :cascade
+  add_foreign_key "email_payees", "email_connections", on_delete: :cascade
   add_foreign_key "email_senders", "accounts", on_delete: :cascade
   add_foreign_key "email_senders", "email_connections", on_delete: :cascade
   add_foreign_key "enable_banking_accounts", "enable_banking_items"

@@ -67,6 +67,38 @@ class EmailMessage::ImporterTest < ActiveSupport::TestCase
     assert_equal({ [ "alerts@bank.example", "9999" ] => 1 }, email_connections(:gmail).waiting_cards)
   end
 
+  test "records money sent to the user's own account as a transfer" do
+    email_connections(:gmail).email_payees.create!(pattern: "alerts@bank.example", last4: "6387", account: accounts(:credit_card))
+    @gmail.expects(:raw_message).returns(alert_email(body: "Amount: USD 23.50 From: Me A/C ending 0016 To: Looi cimb A/C ending 6387"))
+    reply(is_transaction: true, amount: 23.5, currency: "USD", direction: "expense", merchant: "Looi cimb", date: "2026-12-09")
+
+    @email.import!
+
+    transfer = @email.reload.entry.transaction.transfer
+    assert @email.recorded?
+    assert_equal [ accounts(:depository), accounts(:credit_card) ], [ transfer.from_account, transfer.to_account ]
+  end
+
+  test "records money sent to the user's account outside Sure as not spending" do
+    email_connections(:gmail).email_payees.create!(pattern: "alerts@bank.example", last4: "2293")
+    @gmail.expects(:raw_message).returns(alert_email(body: "Amount: USD 23.50 From: Me A/C ending 0016 To: standard chartered A/C ending 2293"))
+    reply(is_transaction: true, amount: 23.5, currency: "USD", direction: "expense", merchant: "Standard Chartered", date: "2026-12-09")
+
+    @email.import!
+
+    assert @email.reload.recorded?
+    assert_equal [ accounts(:depository), "funds_movement" ], [ @email.entry.account, @email.entry.transaction.kind ]
+  end
+
+  test "records money sent to an unknown payee as spending" do
+    @gmail.expects(:raw_message).returns(alert_email(body: "Amount: USD 23.50 From: Me A/C ending 0016 To: Jane A/C ending 4444"))
+    reply(is_transaction: true, amount: 23.5, currency: "USD", direction: "expense", merchant: "Jane", date: "2026-12-09")
+
+    @email.import!
+
+    assert_equal [ "standard", "4444" ], [ @email.reload.entry.transaction.kind, @email.extracted["payee_last4"] ]
+  end
+
   test "records a repeat purchase rather than matching the day before's" do
     @account.entries.create!(name: "Coffee Shop", date: Date.new(2026, 12, 8), amount: 23.5, currency: "USD", entryable: Transaction.new)
     @gmail.expects(:raw_message).returns(alert_email)

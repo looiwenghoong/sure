@@ -9,7 +9,8 @@ class Settings::EmailSendersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "setting up a sender lists each card found with an account to choose" do
-    found = EmailConnection::FoundCards.new(emails: 3, unnumbered: 1, cards: [ EmailConnection::FoundCard.new(last4: "1234", count: 2, last_seen: Time.current) ])
+    found = EmailConnection::FoundCards.new(emails: 3, unnumbered: 1, cards: [ EmailConnection::FoundCard.new(last4: "1234", count: 2, last_seen: Time.current) ],
+      payees: [ EmailConnection::FoundPayee.new(last4: "6387", label: "Looi cimb", count: 1) ])
     EmailConnection.any_instance.expects(:find_cards).with("@grab.com").returns(found)
 
     get new_settings_email_connection_email_sender_path(@connection, pattern: " @Grab.com ")
@@ -17,6 +18,7 @@ class Settings::EmailSendersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "select[name='routes[1234]']"
     assert_select "select[name='routes[none]']"
+    assert_select "select[name='payees[6387]']"
   end
 
   test "setting up still offers the no-number route when Gmail fails" do
@@ -47,6 +49,18 @@ class Settings::EmailSendersControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to settings_email_connections_path
     routes = @connection.email_senders.where(pattern: "@grab.com").to_h { |route| [ route.account_last4, route.account ] }
     assert_equal({ "1234" => accounts(:credit_card), nil => accounts(:depository) }, routes)
+  end
+
+  test "marks payees as the user's own accounts and forgets cleared ones" do
+    @connection.email_payees.create!(pattern: "@grab.com", last4: "1111", account: accounts(:credit_card))
+
+    post settings_email_connection_email_senders_path(@connection), params: {
+      pattern: "@grab.com", routes: { "none" => accounts(:depository).id },
+      payees: { "6387" => accounts(:credit_card).id, "2293" => "outside", "1111" => "" }
+    }
+
+    payees = @connection.email_payees.where(pattern: "@grab.com").to_h { |payee| [ payee.last4, payee.account ] }
+    assert_equal({ "6387" => accounts(:credit_card), "2293" => nil }, payees)
   end
 
   test "asks for at least one account" do

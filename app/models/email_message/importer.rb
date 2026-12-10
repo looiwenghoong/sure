@@ -49,7 +49,8 @@ class EmailMessage::Importer
     end
     return @email.update!(status: "skipped", extracted: data.merge("reason" => "sender_paused")) unless route.enabled?
 
-    record(route.account, data)
+    payee = payee_for(route, text, data)
+    record(route.account, data, payee)
   rescue EmailConnection::Gmail::NotFoundError
     @email.update!(status: "skipped", extracted: { reason: "deleted" })
   rescue EmailConnection::Gmail::AuthError => e
@@ -66,6 +67,15 @@ class EmailMessage::Importer
       return numbered.find { |candidate| candidate.account_last4 == number } if number && numbered.any?
 
       unnumbered.min_by { |candidate| candidate.domain? ? 1 : 0 }
+    end
+
+    # Money sent to one of the user's own accounts, as named on the setup screen.
+    def payee_for(route, text, data)
+      _label, last4 = EmailSender.payee(text)
+      return unless last4 && data["direction"] == "expense"
+
+      data["payee_last4"] = last4
+      @connection.email_payees.find_by(pattern: route.pattern, last4: last4)
     end
 
     def extract(mail, text)
@@ -89,7 +99,7 @@ class EmailMessage::Importer
       log_ai_failure("Reply was not JSON")
     end
 
-    def record(account, data)
+    def record(account, data, payee = nil)
       date = parse_date(data["date"])
       amount = parse_amount(data["amount"])
       unless date && amount&.positive? && data["merchant"].present?
@@ -103,6 +113,10 @@ class EmailMessage::Importer
         return @email.update!(status: "matched_existing", entry: existing, extracted: data)
       end
 
+      if payee&.account && currency == account.currency && !duplicate_of(payee.account, -amount, currency, date)
+        return record_transfer(account, payee.account, data, date, amount)
+      end
+
       result = Assistant::Function::CreateTransaction.new(@user).call(
         "account_id" => account.id, "date" => date.iso8601, "amount" => signed.to_s, "name" => data["merchant"].to_s.strip.first(120),
         "currency" => currency, "external_id" => @email.message_id, "source" => "email",
@@ -110,7 +124,23 @@ class EmailMessage::Importer
       )
       return @email.update!(status: "failed", extracted: data.merge(reason: result[:error])) unless result[:success]
 
-      @email.update!(status: "recorded", entry_id: result.dig(:transaction, :entry_id), extracted: data)
+      entry = Entry.find(result.dig(:transaction, :entry_id))
+      # To the user's own account outside Sure: money out, but not spending.
+      entry.entryable.update!(kind: "funds_movement") if payee && payee.account.nil?
+      @email.update!(status: "recorded", entry: entry, extracted: data)
+      # The money already arrived in the other account (a bank sync, say):
+      # the transfer matcher pairs the two.
+      AutoMatchTransfersJob.perform_later(@user.family) if payee&.account
+      EmailRecordedNoticeJob.perform_later(@email)
+    end
+
+    def record_transfer(from, to, data, date, amount)
+      result = Assistant::Function::CreateTransfer.new(@user).call(
+        "from_account_id" => from.id, "to_account_id" => to.id, "amount" => amount.to_s, "date" => date.iso8601
+      )
+      return @email.update!(status: "failed", extracted: data.merge(reason: result[:error])) unless result[:success]
+
+      @email.update!(status: "recorded", entry: Transfer.find(result[:transfer_id]).outflow_transaction.entry, extracted: data)
       EmailRecordedNoticeJob.perform_later(@email)
     end
 
