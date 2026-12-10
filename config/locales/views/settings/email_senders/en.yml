@@ -1,0 +1,17 @@
+---
+en:
+  settings:
+    email_senders:
+      search:
+        failed: Couldn't search this mailbox. Try again in a moment.
+        empty: No senders found. Try other keywords.
+        emails:
+          one: 1 matching email
+          other: "%{count} matching emails"
+        watching: Watching
+        add: Add
+        account_label: "Account for %{address}"
+      create:
+        added: "Watching emails from %{pattern}."
+      destroy:
+        removed: "Stopped watching %{pattern}."

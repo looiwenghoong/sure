@@ -49,6 +49,24 @@ class WebhooksController < ApplicationController
     head :ok
   end
 
+  # Gmail pushes only "something changed in this mailbox"; the sync job reads
+  # what. Any 2xx acknowledges the push, so unknown mailboxes are acked too.
+  def gmail
+    audience = EmailConnection::Gmail.push_audience || webhooks_gmail_url
+    unless EmailConnection::Gmail.valid_push?(request.authorization, audience: audience)
+      head :unauthorized
+      return
+    end
+
+    address = EmailConnection::Gmail.push_email_address(request.raw_post)
+    if address
+      EmailConnection.gmail.listening.where(email_address: address).find_each do |connection|
+        GmailSyncJob.perform_later(connection)
+      end
+    end
+    head :no_content
+  end
+
   def stripe
     stripe_provider = Provider::Registry.get_provider(:stripe)
 

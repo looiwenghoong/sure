@@ -34,6 +34,7 @@ en:
       system_health_label: System health
       tags_label: Tags
       telegram_label: Telegram
+      email_connections_label: Email import
       transactions_section_title: Transactions
       users_label: Users
       whats_new_label: What's new

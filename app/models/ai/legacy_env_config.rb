@@ -14,7 +14,7 @@ class Ai::LegacyEnvConfig
   # OpenAI's vector store embeds files on its own side, so the `embed` route names this stand-in
   # model on the OpenAI endpoint.
   VECTOR_STORE_MODEL = "vector_store".freeze
-  LLM_FEATURES = %i[bill_setup extract_pdf detect_merchants enhance_merchants].freeze
+  LLM_FEATURES = %i[bill_setup extract_pdf extract_email detect_merchants enhance_merchants].freeze
   EMBEDDING_TIMEOUT = 120         # VectorStore::Embeddable's client
   EXTERNAL_ASSISTANT_TIMEOUT = 120 # Assistant::External::Client::TIMEOUT_READ
 

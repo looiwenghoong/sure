@@ -1,0 +1,62 @@
+---
+en:
+  settings:
+    email_connections:
+      index:
+        page_title: Email import
+        preview: Preview
+        title: Record transactions from alert emails
+        subtitle: Choose which mailboxes and senders Sure watches. Only emails from senders you add here are read; everything else is ignored after checking who sent it.
+        connect_gmail: Connect Gmail
+        not_configured: Gmail import isn't set up on this server. An administrator needs to set GMAIL_OAUTH_CLIENT_ID, GMAIL_OAUTH_CLIENT_SECRET, GMAIL_PUBSUB_TOPIC and GMAIL_PUBSUB_PUSH_SERVICE_ACCOUNT.
+        ai_unavailable: Emails are waiting because AI is off. Turn on AI from the assistant to record them.
+        needs_reconnect_message: Sure lost access to this mailbox. Connect Gmail again with the same account to resume.
+        empty_title: No mailboxes connected
+        empty_description: Connected mailboxes appear here, with the senders Sure watches in each.
+        providers:
+          gmail: Gmail
+        statuses:
+          listening: Listening
+          paused: Paused
+          needs_reconnect: Needs reconnect
+        enabled_label: "Watch %{email}"
+        disconnect: Disconnect
+        disconnect_confirm: "Disconnect %{email}? Sure stops reading it and forgets its senders."
+        senders_title: Watched senders
+        senders_subtitle: Use an exact address, or a domain such as @bank.com to watch every address at it.
+        records_into: "Records into %{account}"
+        sender_enabled_label: "Watch emails from %{pattern}"
+        remove_sender: "Remove %{pattern}"
+        remove_sender_confirm: "Stop watching %{pattern}?"
+        search_label: "Search %{email} for senders"
+        search_placeholder: Bank name, card number or a word like "transaction"
+        search: Find senders
+        searching: Searching…
+        search_hint: Searches your inbox. Leave it empty to see who sent recent payment and transaction emails.
+        manual_hint: Or add a sender yourself, such as a whole domain.
+        pattern_label: Sender
+        pattern_placeholder: alerts@bank.com or @bank.com
+        account_label: Record into
+        add_sender: Add sender
+        no_accounts: Add an account you can edit before choosing senders.
+        activity_title: Recent emails
+        message_statuses:
+          pending: Waiting to be read
+          recorded: Recorded
+          matched_existing: Already recorded
+          low_confidence: Needs review
+          skipped: Skipped
+          failed: Failed
+      new:
+        not_configured: Gmail import isn't set up on this server.
+      gmail_callback:
+        connected: "Connected %{email}. Add the senders Sure should watch."
+        declined: Gmail wasn't connected because access was not granted.
+        invalid_state: That Gmail sign-in expired or didn't start here. Try connecting again.
+        failed: Couldn't connect to Gmail. Try again in a moment.
+      update:
+        paused: "Paused %{email}."
+        resumed: "Watching %{email}."
+        failed: "Couldn't update %{email} with Gmail. Try again in a moment."
+      destroy:
+        disconnected: "Disconnected %{email}."

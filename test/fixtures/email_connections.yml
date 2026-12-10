@@ -1,0 +1,6 @@
+gmail:
+  user: family_admin
+  provider: gmail
+  email_address: admin@example.com
+  refresh_token: test-refresh-token
+  enabled: true

@@ -1,0 +1,7 @@
+recorded:
+  email_connection: gmail
+  message_id: <alert-1@bank.example>
+  sender: alerts@bank.example
+  subject: Card purchase RM 23.50
+  received_at: 2026-12-09 10:42:00
+  status: recorded

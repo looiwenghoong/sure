@@ -446,6 +446,12 @@ Rails.application.routes.draw do
     resources :sso_identities, only: :destroy
     resources :api_keys, only: [ :index, :show, :new, :create, :destroy ]
     resource :telegram, controller: "telegram", only: %i[show destroy]
+    resources :email_connections, only: %i[index new update destroy] do
+      get :gmail_callback, on: :collection
+      resources :email_senders, only: %i[create update destroy] do
+        get :search, on: :collection
+      end
+    end
     resource :mcp, controller: "mcp", only: :show do
       delete "tokens/:token_id", to: "mcp#revoke", as: :revoke_token
     end
@@ -1082,6 +1088,7 @@ Rails.application.routes.draw do
     post "plaid_eu"
     post "stripe"
     post "telegram"
+    post "gmail"
   end
 
   get "redis-configuration-error", to: "pages#redis_configuration_error"

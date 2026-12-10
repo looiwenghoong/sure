@@ -130,3 +130,10 @@ backfill_account_logos:
   active_job: true
   queue: "scheduled"
   description: "Fetches icons for accounts with an institution domain and no logo"
+
+refresh_gmail_connections:
+  cron: "17 * * * *" # every hour
+  class: "GmailRefreshJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Renews Gmail push watches before they lapse and syncs mailboxes in case a push was dropped"

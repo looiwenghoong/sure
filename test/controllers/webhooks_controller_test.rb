@@ -34,4 +34,38 @@ class WebhooksControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unauthorized
   end
+
+  test "gmail webhook queues a sync for the listening mailbox" do
+    connection = email_connections(:gmail)
+    EmailConnection::Gmail.expects(:valid_push?).with("Bearer jwt", audience: "http://www.example.com/webhooks/gmail").returns(true)
+
+    assert_enqueued_with(job: GmailSyncJob, args: [ connection ]) do
+      post webhooks_gmail_path, params: gmail_push("Admin@Example.com"), headers: { "Content-Type" => "application/json", "Authorization" => "Bearer jwt" }
+    end
+    assert_response :no_content
+  end
+
+  test "gmail webhook acks mailboxes it does not watch" do
+    email_connections(:gmail).update!(enabled: false)
+    EmailConnection::Gmail.stubs(:valid_push?).returns(true)
+
+    assert_no_enqueued_jobs only: GmailSyncJob do
+      post webhooks_gmail_path, params: gmail_push("admin@example.com"), headers: { "Content-Type" => "application/json" }
+    end
+    assert_response :no_content
+  end
+
+  test "gmail webhook rejects unsigned pushes" do
+    EmailConnection::Gmail.stubs(:valid_push?).returns(false)
+
+    assert_no_enqueued_jobs only: GmailSyncJob do
+      post webhooks_gmail_path, params: gmail_push("admin@example.com"), headers: { "Content-Type" => "application/json" }
+    end
+    assert_response :unauthorized
+  end
+
+  private
+    def gmail_push(address)
+      { message: { data: Base64.strict_encode64({ emailAddress: address, historyId: 1 }.to_json), messageId: "1" }, subscription: "s" }.to_json
+    end
 end

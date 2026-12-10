@@ -1,0 +1,30 @@
+<%= turbo_frame_tag dom_id(@connection, :sender_search) do %>
+  <% if @senders.nil? %>
+    <%= render DS::Alert.new(variant: :warning, message: t(".failed")) %>
+  <% elsif @senders.empty? %>
+    <p class="text-sm text-secondary"><%= t(".empty") %></p>
+  <% else %>
+    <ul class="divide-y divide-primary text-sm">
+      <% @senders.each do |sender| %>
+        <li class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2">
+          <div class="min-w-0">
+            <p class="font-medium text-primary truncate"><%= sender.name.presence || sender.address %></p>
+            <p class="text-secondary truncate"><%= sender.address %> · <%= t(".emails", count: sender.count) %></p>
+            <p class="text-secondary truncate"><%= sender.subject %></p>
+          </div>
+          <% if @connection.email_senders.any? { |watched| watched.matches?(sender.address) } %>
+            <%= render DS::Pill.new(label: t(".watching"), tone: :success) %>
+          <% elsif @accounts.any? %>
+            <%# _top: adding reloads the whole settings page, not just this frame. %>
+            <%= styled_form_with model: EmailSender.new, url: settings_email_connection_email_senders_path(@connection),
+                  data: { turbo_frame: "_top" }, class: "flex items-center gap-2 shrink-0" do |form| %>
+              <%= form.hidden_field :pattern, value: sender.address %>
+              <%= form.collection_select :account_id, @accounts, :id, :name, { label: false }, { "aria-label": t(".account_label", address: sender.address) } %>
+              <%= render DS::Button.new(text: t(".add"), icon: "plus", variant: :secondary, size: :sm, type: :submit) %>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>

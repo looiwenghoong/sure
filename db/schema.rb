@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -623,6 +623,51 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
     t.jsonb "locked_attributes", default: {}
     t.string "subtype"
     t.datetime "updated_at", null: false
+  end
+
+  create_table "email_connections", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "email_address", null: false
+    t.boolean "enabled", default: true, null: false
+    t.string "history_id"
+    t.text "last_error"
+    t.datetime "last_synced_at"
+    t.string "provider", null: false
+    t.text "refresh_token"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.datetime "watch_expires_at"
+    t.index ["user_id", "email_address"], name: "index_email_connections_on_user_id_and_email_address", unique: true
+    t.index ["user_id"], name: "index_email_connections_on_user_id"
+  end
+
+  create_table "email_messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "email_connection_id", null: false
+    t.uuid "entry_id"
+    t.jsonb "extracted", default: {}, null: false
+    t.string "message_id", null: false
+    t.datetime "received_at"
+    t.string "sender"
+    t.string "status", null: false
+    t.string "subject"
+    t.datetime "updated_at", null: false
+    t.index ["email_connection_id", "created_at"], name: "index_email_messages_on_email_connection_id_and_created_at"
+    t.index ["email_connection_id", "message_id"], name: "index_email_messages_on_email_connection_id_and_message_id", unique: true
+    t.index ["email_connection_id"], name: "index_email_messages_on_email_connection_id"
+    t.index ["entry_id"], name: "index_email_messages_on_entry_id"
+  end
+
+  create_table "email_senders", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "account_id", null: false
+    t.datetime "created_at", null: false
+    t.uuid "email_connection_id", null: false
+    t.boolean "enabled", default: true, null: false
+    t.string "pattern", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_email_senders_on_account_id"
+    t.index ["email_connection_id", "pattern"], name: "index_email_senders_on_email_connection_id_and_pattern", unique: true
+    t.index ["email_connection_id"], name: "index_email_senders_on_email_connection_id"
   end
 
   create_table "enable_banking_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3223,6 +3268,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
   add_foreign_key "debug_log_entries", "accounts", on_delete: :nullify
   add_foreign_key "debug_log_entries", "families", on_delete: :nullify
   add_foreign_key "debug_log_entries", "users", on_delete: :nullify
+  add_foreign_key "email_connections", "users", on_delete: :cascade
+  add_foreign_key "email_messages", "email_connections", on_delete: :cascade
+  add_foreign_key "email_messages", "entries", on_delete: :nullify
+  add_foreign_key "email_senders", "accounts", on_delete: :cascade
+  add_foreign_key "email_senders", "email_connections", on_delete: :cascade
   add_foreign_key "enable_banking_accounts", "enable_banking_items"
   add_foreign_key "enable_banking_items", "families"
   add_foreign_key "entries", "account_statements", column: "reconciled_by_statement_id", on_delete: :nullify

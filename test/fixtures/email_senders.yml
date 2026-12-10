@@ -1,0 +1,4 @@
+bank_alerts:
+  email_connection: gmail
+  account: depository
+  pattern: alerts@bank.example

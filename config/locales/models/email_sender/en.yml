@@ -1,0 +1,15 @@
+---
+en:
+  activerecord:
+    attributes:
+      email_sender:
+        pattern: Sender
+        account: Account
+    errors:
+      models:
+        email_sender:
+          attributes:
+            pattern:
+              invalid: must be an email address or a domain starting with @
+            account:
+              invalid: must be an account you can edit

@@ -18,6 +18,7 @@ en:
       chat: Chat
       detect_merchants: Merchants
       embed: Documents
+      extract_email: Email import
       extract_pdf: PDF import
     sends:
       bill_configuration: The bill's current settings
@@ -33,3 +34,4 @@ en:
       transaction_dates: Transaction dates
       transaction_names: Transaction names
       uploaded_document: The document you upload
+      watched_sender_emails: Emails from the senders you choose to watch
