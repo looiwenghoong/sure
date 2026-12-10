@@ -126,6 +126,14 @@ class EmailConnection::Gmail
       dmarc == domain || dkim.any? { |signer| domain == signer || domain.end_with?(".#{signer}") }
     end
 
+    # The readable text of an email, preferring its plain-text part.
+    def body_text(mail)
+      part = mail.multipart? ? (mail.text_part || mail.html_part) : mail
+      text = part&.decoded.to_s
+      text = Nokogiri::HTML(text).text if part&.mime_type.to_s.include?("html") || text.match?(/<(html|body|table|div)\b/i)
+      text.squish
+    end
+
     # The parsed From header, or nil when it is missing or malformed.
     def sender(from_header)
       address = Mail::Address.new(from_header.to_s)

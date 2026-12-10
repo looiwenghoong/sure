@@ -14,14 +14,17 @@
           </div>
           <% if @connection.email_senders.any? { |watched| watched.matches?(sender.address) } %>
             <%= render DS::Pill.new(label: t(".watching"), tone: :success) %>
-          <% elsif @accounts.any? %>
-            <%# _top: adding reloads the whole settings page, not just this frame. %>
-            <%= styled_form_with model: EmailSender.new, url: settings_email_connection_email_senders_path(@connection),
-                  data: { turbo_frame: "_top" }, class: "flex items-center gap-2 shrink-0" do |form| %>
-              <%= form.hidden_field :pattern, value: sender.address %>
-              <%= form.collection_select :account_id, @accounts, :id, :name, { label: false }, { "aria-label": t(".account_label", address: sender.address) } %>
-              <%= render DS::Button.new(text: t(".add"), icon: "plus", variant: :secondary, size: :sm, type: :submit) %>
-            <% end %>
+          <% else %>
+            <%# _top: setup is its own page, not part of this frame. %>
+            <%= render DS::Link.new(
+              text: t(".set_up"),
+              href: new_settings_email_connection_email_sender_path(@connection, pattern: sender.address),
+              variant: :secondary,
+              size: :sm,
+              icon: "plus",
+              data: { turbo_frame: "_top", turbo_prefetch: false },
+              "aria-label": t(".set_up_label", address: sender.address)
+            ) %>
           <% end %>
         </li>
       <% end %>

@@ -35,4 +35,38 @@ class EmailSenderTest < ActiveSupport::TestCase
     assert_not sender.valid?
     assert sender.errors.added?(:account, :invalid)
   end
+
+  test "reads the user's own card or account number, not a payee's or a phone number" do
+    {
+      "Paid at Cafe on your debit card ending 1111." => "1111",
+      "Sent to Mobile No. ending 3333 From: A/C ending 2222" => "2222",
+      "Charged to yr credit card ****4444" => "4444",
+      "Charged to your credit card 5555" => "5555",
+      "Card number XXXX XXXX XXXX 6666" => "6666",
+      "From: Me A/C ending 0016 To: other bank A/C ending 2293" => "0016",
+      "From: Someone To: Your DBS/ POSB account ending 0016" => "0016",
+      "Your account 123456789 limit changed" => nil
+    }.each { |text, number| assert_equal number, EmailSender.card_number(text), text }
+  end
+
+  test "routes one sender to several accounts by card number" do
+    @connection.email_senders.create!(pattern: "alerts@bank.example", account_last4: "9999", account: accounts(:credit_card))
+
+    assert_not @connection.email_senders.new(pattern: "alerts@bank.example", account_last4: "9999", account: accounts(:depository)).valid?
+    assert_not @connection.email_senders.new(pattern: "alerts@bank.example", account: accounts(:depository)).valid?, "fixture already has the no-number route"
+    assert_not @connection.email_senders.new(pattern: "alerts@bank.example", account_last4: "12a4", account: accounts(:depository)).valid?
+  end
+
+  test "adding a route for a waiting card imports its emails again" do
+    waiting = @connection.email_messages.create!(message_id: "w1", sender: "alerts@bank.example", status: "low_confidence",
+      extracted: { "reason" => "no_route", "route_pattern" => "alerts@bank.example", "account_last4" => "7777" })
+    other = @connection.email_messages.create!(message_id: "w2", sender: "alerts@bank.example", status: "low_confidence",
+      extracted: { "reason" => "no_route", "route_pattern" => "alerts@bank.example", "account_last4" => "8888" })
+
+    assert_enqueued_with(job: EmailImportJob, args: [ waiting ]) do
+      @connection.email_senders.create!(pattern: "alerts@bank.example", account_last4: "7777", account: accounts(:credit_card))
+    end
+    assert waiting.reload.pending?
+    assert other.reload.low_confidence?
+  end
 end

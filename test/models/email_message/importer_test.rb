@@ -42,6 +42,31 @@ class EmailMessage::ImporterTest < ActiveSupport::TestCase
     assert_equal existing, @email.entry
   end
 
+  test "records into the account chosen for the card the email names" do
+    email_connections(:gmail).email_senders.create!(pattern: "alerts@bank.example", account_last4: "4321", account: accounts(:credit_card))
+    @gmail.expects(:raw_message).returns(alert_email(body: "Your credit card ending 4321 was charged USD 23.50 at Coffee Shop."))
+    reply(is_transaction: true, amount: 23.5, currency: "USD", direction: "expense", merchant: "Coffee Shop", date: "2026-12-09")
+
+    @email.import!
+
+    assert @email.reload.recorded?
+    assert_equal accounts(:credit_card), @email.entry.account
+  end
+
+  test "holds an unknown card for an account instead of guessing one" do
+    email_connections(:gmail).email_senders.create!(pattern: "alerts@bank.example", account_last4: "4321", account: accounts(:credit_card))
+    @gmail.expects(:raw_message).returns(alert_email(body: "Your debit card ending 9999 was charged USD 23.50 at Coffee Shop."))
+    reply(is_transaction: true, amount: 23.5, currency: "USD", direction: "expense", merchant: "Coffee Shop", date: "2026-12-09")
+
+    assert_no_difference "Entry.count" do
+      @email.import!
+    end
+
+    assert @email.reload.low_confidence?
+    assert_equal [ "no_route", "9999", "alerts@bank.example" ], @email.extracted.values_at("reason", "account_last4", "route_pattern")
+    assert_equal({ [ "alerts@bank.example", "9999" ] => 1 }, email_connections(:gmail).waiting_cards)
+  end
+
   test "records a repeat purchase rather than matching the day before's" do
     @account.entries.create!(name: "Coffee Shop", date: Date.new(2026, 12, 8), amount: 23.5, currency: "USD", entryable: Transaction.new)
     @gmail.expects(:raw_message).returns(alert_email)
@@ -91,14 +116,15 @@ class EmailMessage::ImporterTest < ActiveSupport::TestCase
       @llm.expects(:chat_response).returns(provider_success_response(response))
     end
 
-    def alert_email(auth: "mx.google.com; dkim=pass header.i=@bank.example header.s=s1; dmarc=pass (p=REJECT) header.from=bank.example")
+    def alert_email(auth: "mx.google.com; dkim=pass header.i=@bank.example header.s=s1; dmarc=pass (p=REJECT) header.from=bank.example",
+                    body: "Your card was charged USD 23.50 at Coffee Shop.")
       Mail.new(<<~EMAIL)
         Authentication-Results: #{auth}
         From: Bank <alerts@bank.example>
         Subject: Card used
         Content-Type: text/plain
 
-        Your card was charged USD 23.50 at Coffee Shop.
+        #{body}
       EMAIL
     end
 end

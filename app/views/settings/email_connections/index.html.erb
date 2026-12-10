@@ -77,10 +77,24 @@
         <h4 class="text-sm font-medium text-primary"><%= t(".senders_title") %></h4>
         <p class="text-sm text-secondary"><%= t(".senders_subtitle") %></p>
 
-        <% connection.email_senders.sort_by(&:pattern).each do |sender| %>
-          <div id="<%= dom_id(sender) %>" class="flex items-center justify-between gap-3 p-3 bg-surface-inset rounded-lg">
+        <% waiting = connection.waiting_cards %>
+        <% connection.email_senders.group_by(&:pattern).sort.each do |pattern, routes| %>
+          <div class="p-3 bg-surface-inset rounded-lg space-y-2">
+            <div class="flex items-center justify-between gap-3">
+              <p class="text-sm font-medium text-primary truncate"><%= pattern %></p>
+              <%= render DS::Link.new(
+                text: t(".find_cards"),
+                href: new_settings_email_connection_email_sender_path(connection, pattern: pattern),
+                variant: :secondary,
+                size: :sm,
+                data: { turbo_prefetch: false },
+                "aria-label": t(".find_cards_label", pattern: pattern)
+              ) %>
+            </div>
+          <% routes.sort_by { |route| route.account_last4 || "" }.reverse.each do |sender| %>
+          <div id="<%= dom_id(sender) %>" class="flex items-center justify-between gap-3">
             <div class="text-sm min-w-0">
-              <p class="font-medium text-primary truncate"><%= sender.pattern %></p>
+              <p class="text-primary truncate"><%= sender.account_last4 ? t(".ending", last4: sender.account_last4) : t(".no_number") %></p>
               <p class="text-secondary truncate"><%= t(".records_into", account: sender.account.name) %></p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -92,7 +106,7 @@
                   checked: sender.enabled?,
                   checked_value: "true",
                   unchecked_value: "false",
-                  "aria-label": t(".sender_enabled_label", pattern: sender.pattern),
+                  "aria-label": t(".sender_enabled_label", pattern: sender.label),
                   data: { auto_submit_form_target: "auto" }
                 ) %>
               <% end %>
@@ -101,10 +115,29 @@
                 variant: :icon,
                 href: settings_email_connection_email_sender_path(connection, sender),
                 method: :delete,
-                "aria-label": t(".remove_sender", pattern: sender.pattern),
-                data: { turbo_confirm: t(".remove_sender_confirm", pattern: sender.pattern) }
+                "aria-label": t(".remove_sender", pattern: sender.label),
+                data: { turbo_confirm: t(".remove_sender_confirm", pattern: sender.label) }
               ) %>
             </div>
+          </div>
+          <% end %>
+          <% waiting.select { |(waiting_pattern, _), _| waiting_pattern == pattern }.each do |(_, last4), count| %>
+            <%= form_with url: settings_email_connection_email_senders_path(connection),
+                  class: "flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-lg bg-warning/10" do %>
+              <%= hidden_field_tag :pattern, pattern, id: nil %>
+              <%= label_tag dom_id(connection, "waiting_#{pattern.parameterize}_#{last4 || "none"}"), class: "text-sm min-w-0" do %>
+                <span class="block text-primary font-medium"><%= last4 ? t(".new_card", last4: last4) : t(".new_no_number") %></span>
+                <span class="block text-secondary"><%= t(".waiting", count: count) %></span>
+              <% end %>
+              <div class="flex items-center gap-2 shrink-0">
+                <%= select_tag "routes[#{last4 || Settings::EmailSendersController::NO_NUMBER}]",
+                      options_from_collection_for_select(@accounts, :id, :name),
+                      id: dom_id(connection, "waiting_#{pattern.parameterize}_#{last4 || "none"}"),
+                      class: "appearance-none bg-container border border-primary rounded-md px-3 py-2 text-sm text-primary focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none" %>
+                <%= render DS::Button.new(text: t(".record_waiting"), variant: :primary, size: :sm, type: :submit) %>
+              </div>
+            <% end %>
+          <% end %>
           </div>
         <% end %>
 
@@ -128,13 +161,10 @@
 
         <% if @accounts.any? %>
           <p class="text-sm text-secondary"><%= t(".manual_hint") %></p>
-          <%= styled_form_with model: EmailSender.new, url: settings_email_connection_email_senders_path(connection),
+          <%= styled_form_with url: new_settings_email_connection_email_sender_path(connection), method: :get,
                 class: "flex flex-col sm:flex-row sm:items-end gap-2" do |form| %>
             <div class="flex-1">
               <%= form.text_field :pattern, label: t(".pattern_label"), placeholder: t(".pattern_placeholder"), required: true %>
-            </div>
-            <div class="flex-1">
-              <%= form.collection_select :account_id, @accounts, :id, :name, { label: t(".account_label") }, { required: true } %>
             </div>
             <%= render DS::Button.new(text: t(".add_sender"), icon: "plus", variant: :secondary, type: :submit) %>
           <% end %>

@@ -8,24 +8,53 @@ class Settings::EmailSendersControllerTest < ActionDispatch::IntegrationTest
     sign_in @user
   end
 
-  test "adds a sender mapped to an account" do
-    assert_difference "@connection.email_senders.count", 1 do
-      post settings_email_connection_email_senders_path(@connection),
-        params: { email_sender: { pattern: "@grab.com", account_id: accounts(:credit_card).id } }
-    end
+  test "setting up a sender lists each card found with an account to choose" do
+    found = EmailConnection::FoundCards.new(emails: 3, unnumbered: 1, cards: [ EmailConnection::FoundCard.new(last4: "1234", count: 2, last_seen: Time.current) ])
+    EmailConnection.any_instance.expects(:find_cards).with("@grab.com").returns(found)
 
-    assert_redirected_to settings_email_connections_path
-    assert_equal accounts(:credit_card), @connection.email_senders.find_by!(pattern: "@grab.com").account
+    get new_settings_email_connection_email_sender_path(@connection, pattern: " @Grab.com ")
+
+    assert_response :success
+    assert_select "select[name='routes[1234]']"
+    assert_select "select[name='routes[none]']"
   end
 
-  test "reports an invalid sender instead of saving it" do
-    assert_no_difference "EmailSender.count" do
-      post settings_email_connection_email_senders_path(@connection),
-        params: { email_sender: { pattern: "grab.com", account_id: accounts(:credit_card).id } }
-    end
+  test "setting up still offers the no-number route when Gmail fails" do
+    EmailConnection.any_instance.expects(:find_cards).raises(EmailConnection::Gmail::TransientError, "down")
+
+    get new_settings_email_connection_email_sender_path(@connection, pattern: "@grab.com")
+
+    assert_response :success
+    assert_match "Couldn't read this sender's recent emails", response.body
+    assert_select "select[name='routes[none]']"
+  end
+
+  test "rejects an invalid sender before reading any mail" do
+    EmailConnection.any_instance.expects(:find_cards).never
+
+    get new_settings_email_connection_email_sender_path(@connection, pattern: "grab.com")
 
     assert_redirected_to settings_email_connections_path
     assert_match "Sender must be an email address", flash[:alert]
+  end
+
+  test "saves an account for each card in one go, skipping blank rows" do
+    assert_difference "@connection.email_senders.count", 2 do
+      post settings_email_connection_email_senders_path(@connection),
+        params: { pattern: "@grab.com", routes: { "1234" => accounts(:credit_card).id, "none" => accounts(:depository).id, "5678" => "" } }
+    end
+
+    assert_redirected_to settings_email_connections_path
+    routes = @connection.email_senders.where(pattern: "@grab.com").to_h { |route| [ route.account_last4, route.account ] }
+    assert_equal({ "1234" => accounts(:credit_card), nil => accounts(:depository) }, routes)
+  end
+
+  test "asks for at least one account" do
+    assert_no_difference "EmailSender.count" do
+      post settings_email_connection_email_senders_path(@connection), params: { pattern: "@grab.com", routes: { "1234" => "" } }
+    end
+
+    assert_match "Choose an account", flash[:alert]
   end
 
   test "turns a sender off and removes it" do
@@ -47,7 +76,7 @@ class Settings::EmailSendersControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "turbo-frame##{ActionView::RecordIdentifier.dom_id(@connection, :sender_search)}" do
-      assert_select "input[type=hidden][name='email_sender[pattern]'][value='alerts@newbank.com']"
+      assert_select "a[href=?]", new_settings_email_connection_email_sender_path(@connection, pattern: "alerts@newbank.com")
     end
   end
 

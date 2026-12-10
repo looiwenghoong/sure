@@ -29,17 +29,27 @@ class EmailMessage::Importer
     # Stays pending: GmailRefreshJob tries again once AI is on.
     return unless Ai.available?(:extract_email, family: @user.family, user: @user)
 
-    sender = @connection.email_senders.select(&:enabled?).find { |candidate| candidate.matches?(@email.sender.to_s) }
-    return @email.update!(status: "skipped", extracted: { reason: "sender_removed" }) unless sender
+    routes = @connection.email_senders.select { |candidate| candidate.matches?(@email.sender.to_s) }
+    return @email.update!(status: "skipped", extracted: { reason: "sender_removed" }) unless routes.any?(&:enabled?)
 
     mail = @connection.gmail.raw_message(@email.message_id)
     return @email.update!(status: "skipped", extracted: { reason: "unverified_sender" }) unless EmailConnection::Gmail.authenticated?(mail)
 
-    data = extract(mail)
+    text = EmailConnection::Gmail.body_text(mail)
+    data = extract(mail, text)
     return @email.update!(status: "failed", extracted: { reason: "ai_failed" }) unless data
     return @email.update!(status: "skipped", extracted: data.merge(reason: "not_a_transaction")) unless data["is_transaction"] == true
 
-    record(sender.account, data)
+    data["account_last4"] = EmailSender.card_number(text)
+    route = route_for(routes, data["account_last4"])
+    unless route
+      # A card the user hasn't chosen an account for: wait on the settings page.
+      pattern = routes.min_by { |candidate| candidate.domain? ? 1 : 0 }.pattern
+      return @email.update!(status: "low_confidence", extracted: data.merge("reason" => "no_route", "route_pattern" => pattern))
+    end
+    return @email.update!(status: "skipped", extracted: data.merge("reason" => "sender_paused")) unless route.enabled?
+
+    record(route.account, data)
   rescue EmailConnection::Gmail::NotFoundError
     @email.update!(status: "skipped", extracted: { reason: "deleted" })
   rescue EmailConnection::Gmail::AuthError => e
@@ -47,7 +57,18 @@ class EmailMessage::Importer
   end
 
   private
-    def extract(mail)
+    # Emails showing no number go to the route without digits, and so does
+    # everything when the sender has no per-card routes. An unknown number on
+    # a per-card sender gets none, so one card's spending never lands in
+    # another card's account.
+    def route_for(routes, number)
+      numbered, unnumbered = routes.partition(&:account_last4)
+      return numbered.find { |candidate| candidate.account_last4 == number } if number && numbered.any?
+
+      unnumbered.min_by { |candidate| candidate.domain? ? 1 : 0 }
+    end
+
+    def extract(mail, text)
       provider = Provider::Registry.preferred_llm_provider
       return unless provider
 
@@ -57,7 +78,7 @@ class EmailMessage::Importer
         From: #{mail[:from]}
         Subject: #{mail.subject}
 
-        #{body_text(mail)}
+        #{text.first(BODY_LIMIT)}
       EMAIL
       response = provider.chat_response(prompt, model: Chat.default_model, instructions: INSTRUCTIONS, family: @user.family)
       return log_ai_failure(response.error&.message) unless response.success?
@@ -114,13 +135,6 @@ class EmailMessage::Importer
       amount.abs if amount.finite?
     rescue ArgumentError
       nil
-    end
-
-    def body_text(mail)
-      part = mail.multipart? ? (mail.text_part || mail.html_part) : mail
-      text = part&.decoded.to_s
-      text = Nokogiri::HTML(text).text if part&.mime_type.to_s.include?("html") || text.match?(/<(html|body|table|div)\b/i)
-      text.squish.first(BODY_LIMIT)
     end
 
     def log_ai_failure(message)

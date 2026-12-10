@@ -79,6 +79,20 @@ class EmailConnectionTest < ActiveSupport::TestCase
     assert_equal [ 2, "Maybank", "New alert" ], [ senders.first.count, senders.first.name, senders.first.subject ]
   end
 
+  test "finds the cards a sender's recent emails mention" do
+    @connection.stubs(:gmail).returns(@gmail)
+    @gmail.expects(:inbox_message_ids).with(max: EmailConnection::CARD_SCAN_LIMIT, query: "from:bank.example newer_than:90d")
+      .returns({ "messages" => [ { "id" => "a" }, { "id" => "b" }, { "id" => "c" } ] })
+    @gmail.stubs(:raw_message).with("a").returns(Mail.new(body: "Paid with card ending 1234", date: "2026-12-01"))
+    @gmail.stubs(:raw_message).with("b").returns(Mail.new(body: "From: A/C ending 1234 To: other bank A/C ending 5555", date: "2026-12-05"))
+    @gmail.stubs(:raw_message).with("c").returns(Mail.new(body: "Your limit was updated", date: "2026-12-06"))
+
+    found = @connection.find_cards("@bank.example")
+
+    assert_equal [ 3, 1 ], [ found.emails, found.unnumbered ]
+    assert_equal [ [ "1234", 2, Date.new(2026, 12, 5) ] ], found.cards.map { |card| [ card.last4, card.count, card.last_seen.to_date ] }
+  end
+
   test "suggests transaction senders when searching without keywords" do
     @connection.stubs(:gmail).returns(@gmail)
     @gmail.expects(:inbox_message_ids).with(max: EmailConnection::SENDER_SEARCH_LIMIT, query: EmailConnection::SENDER_SUGGESTION_QUERY).returns({})

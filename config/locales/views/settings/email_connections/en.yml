@@ -25,6 +25,16 @@ en:
         senders_title: Watched senders
         senders_subtitle: Use an exact address, or a domain such as @bank.com to watch every address at it.
         records_into: "Records into %{account}"
+        ending: "Card or account ending %{last4}"
+        no_number: Emails without a card number
+        find_cards: Find cards
+        find_cards_label: "Find cards in emails from %{pattern}"
+        new_card: "New card or account ending %{last4}"
+        new_no_number: Emails without a card number
+        waiting:
+          one: 1 email waiting for an account
+          other: "%{count} emails waiting for an account"
+        record_waiting: Record
         sender_enabled_label: "Watch emails from %{pattern}"
         remove_sender: "Remove %{pattern}"
         remove_sender_confirm: "Stop watching %{pattern}?"
@@ -36,8 +46,7 @@ en:
         manual_hint: Or add a sender yourself, such as a whole domain.
         pattern_label: Sender
         pattern_placeholder: alerts@bank.com or @bank.com
-        account_label: Record into
-        add_sender: Add sender
+        add_sender: Set up
         no_accounts: Add an account you can edit before choosing senders.
         activity_title: Recent emails
         message_statuses:

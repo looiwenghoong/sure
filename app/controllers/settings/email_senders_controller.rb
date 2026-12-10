@@ -1,24 +1,64 @@
 class Settings::EmailSendersController < ApplicationController
+  layout "settings"
+
   before_action :require_preview_features!
   before_action :set_connection
   before_action :set_sender, only: %i[update destroy]
 
+  NO_NUMBER = "none".freeze
+
   # Renders into the sender search frame on the settings page.
   def search
-    @accounts = Current.family.accounts.writable_by(Current.user).visible.alphabetically
     @senders = @connection.find_senders(params[:q])
   rescue EmailConnection::Gmail::Error
     @senders = nil
   end
 
-  def create
-    sender = @connection.email_senders.new(params.require(:email_sender).permit(:pattern, :account_id))
-
-    if sender.save
-      redirect_to settings_email_connections_path, notice: t(".added", pattern: sender.pattern)
-    else
-      redirect_to settings_email_connections_path, alert: sender.errors.full_messages.to_sentence
+  # Finds the cards in the sender's recent emails so each can be given an
+  # account at once.
+  def new
+    @sender = @connection.email_senders.new(pattern: params[:pattern].to_s)
+    @sender.validate
+    if @sender.errors.include?(:pattern)
+      return redirect_to settings_email_connections_path, alert: @sender.errors.full_messages_for(:pattern).to_sentence
     end
+
+    @breadcrumbs = [
+      [ t("breadcrumbs.home"), root_path ],
+      [ t("breadcrumbs.email_connections"), settings_email_connections_path ],
+      [ @sender.pattern, nil ]
+    ]
+    @accounts = Current.family.accounts.writable_by(Current.user).visible.alphabetically
+    @routes = @connection.email_senders.where(pattern: @sender.pattern).index_by(&:account_last4)
+    @cards = begin
+      @connection.find_cards(@sender.pattern)
+    rescue EmailConnection::Gmail::Error
+      nil
+    end
+
+    # Cards found, then cards already routed but not seen lately, then the
+    # row for emails without a number.
+    found = Array(@cards&.cards).index_by(&:last4)
+    @rows = (found.keys | @routes.keys.compact).map { |last4| [ last4, found[last4] ] } << [ nil, nil ]
+  end
+
+  # Saves one route per card chosen, as routes[<last4 or "none">] = account id.
+  # Rows left blank are not changed.
+  def create
+    pattern = params.require(:pattern)
+    chosen = params.fetch(:routes, {}).to_unsafe_h.select { |_, account_id| account_id.present? }
+    return redirect_to settings_email_connections_path, alert: t(".none_chosen") if chosen.empty?
+
+    EmailSender.transaction do
+      chosen.each do |last4, account_id|
+        route = @connection.email_senders.find_or_initialize_by(pattern: pattern, account_last4: last4 == NO_NUMBER ? nil : last4)
+        route.update!(account_id: account_id, enabled: true)
+      end
+    end
+
+    redirect_to settings_email_connections_path, notice: t(".added", pattern: pattern.strip.downcase)
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to settings_email_connections_path, alert: e.record.errors.full_messages.to_sentence
   end
 
   def update
@@ -28,7 +68,7 @@ class Settings::EmailSendersController < ApplicationController
 
   def destroy
     @sender.destroy!
-    redirect_to settings_email_connections_path, notice: t(".removed", pattern: @sender.pattern)
+    redirect_to settings_email_connections_path, notice: t(".removed", pattern: @sender.label)
   end
 
   private

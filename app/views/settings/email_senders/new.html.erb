@@ -1,0 +1,54 @@
+<%= content_for :page_title, t(".page_title") %>
+
+<div class="bg-container rounded-xl shadow-border-xs p-4 space-y-4">
+  <div class="space-y-1">
+    <h3 class="text-sm font-medium text-primary"><%= @sender.pattern %></h3>
+    <p class="text-sm text-secondary">
+      <%= @cards ? t(".found", count: @cards.emails) : t(".subtitle") %>
+    </p>
+  </div>
+
+  <% if @cards.nil? %>
+    <%= render DS::Alert.new(variant: :warning, message: t(".scan_failed")) %>
+  <% end %>
+
+  <% if @accounts.empty? %>
+    <p class="text-sm text-secondary"><%= t(".no_accounts") %></p>
+  <% else %>
+    <%= form_with url: settings_email_connection_email_senders_path(@connection), class: "space-y-4" do %>
+      <%= hidden_field_tag :pattern, @sender.pattern %>
+
+      <ul class="divide-y divide-primary text-sm">
+        <% @rows.each do |last4, card| %>
+          <% key = last4 || Settings::EmailSendersController::NO_NUMBER %>
+          <li class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-3">
+            <div class="min-w-0">
+              <%= label_tag "routes_#{key}", last4 ? t(".ending", last4: last4) : t(".no_number"), class: "font-medium text-primary" %>
+              <p class="text-secondary">
+                <% if card %>
+                  <%= t(".emails", count: card.count) %><%= " · #{t(".last_seen", date: l(card.last_seen.to_date, format: :short))}" if card.last_seen %>
+                <% elsif last4.nil? %>
+                  <%= @cards ? t(".unnumbered", count: @cards.unnumbered) : t(".unnumbered_hint") %>
+                <% else %>
+                  <%= t(".not_seen") %>
+                <% end %>
+              </p>
+            </div>
+            <%= select_tag "routes[#{key}]",
+                  options_from_collection_for_select(@accounts, :id, :name, @routes[last4]&.account_id),
+                  id: "routes_#{key}",
+                  include_blank: @routes[last4] ? false : t(".skip"),
+                  class: "appearance-none bg-container border border-primary rounded-md px-3 py-2 text-sm text-primary focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none sm:w-64" %>
+          </li>
+        <% end %>
+      </ul>
+
+      <p class="text-xs text-secondary"><%= t(".privacy") %></p>
+
+      <div class="flex justify-end gap-2">
+        <%= render DS::Link.new(text: t(".cancel"), href: settings_email_connections_path, variant: :secondary) %>
+        <%= render DS::Button.new(text: t(".save"), variant: :primary, type: :submit) %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

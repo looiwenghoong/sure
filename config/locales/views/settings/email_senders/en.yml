@@ -9,9 +9,35 @@ en:
           one: 1 matching email
           other: "%{count} matching emails"
         watching: Watching
-        add: Add
-        account_label: "Account for %{address}"
+        set_up: Set up
+        set_up_label: "Set up %{address}"
+      new:
+        page_title: Set up a sender
+        subtitle: Choose the account for each card or account this sender emails you about.
+        found:
+          zero: No emails from this sender in the last 90 days. Choose where its emails should go.
+          one: Checked 1 email from the last 90 days. Choose an account for each card or account found.
+          other: Checked %{count} emails from the last 90 days. Choose an account for each card or account found.
+        scan_failed: Couldn't read this sender's recent emails, so no cards are listed. You can still choose where its emails go.
+        no_accounts: Add an account you can edit before choosing senders.
+        ending: "Card or account ending %{last4}"
+        no_number: No card or account number
+        emails:
+          one: 1 email
+          other: "%{count} emails"
+        last_seen: "last on %{date}"
+        unnumbered:
+          zero: Emails that don't show a number
+          one: 1 email didn't show a number
+          other: "%{count} emails didn't show a number"
+        unnumbered_hint: Emails that don't show a number
+        not_seen: Not in recent emails
+        skip: Don't record
+        privacy: Sure read these emails only to find card and account numbers. The numbers are kept only for the ones you give an account. If a new card shows up later, its emails wait on the settings page until you choose an account.
+        cancel: Cancel
+        save: Start watching
       create:
+        none_chosen: Choose an account for at least one card, or for emails without a number.
         added: "Watching emails from %{pattern}."
       destroy:
         removed: "Stopped watching %{pattern}."

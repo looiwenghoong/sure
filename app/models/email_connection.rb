@@ -15,10 +15,13 @@ class EmailConnection < ApplicationRecord
   end
 
   FoundSender = Data.define(:address, :name, :count, :subject, :received_at)
+  FoundCard = Data.define(:last4, :count, :last_seen)
+  FoundCards = Data.define(:emails, :cards, :unnumbered)
 
   # Used when the user searches without keywords.
   SENDER_SUGGESTION_QUERY = "newer_than:90d (transaction OR payment OR purchase OR receipt OR debit OR credit OR transfer)".freeze
   SENDER_SEARCH_LIMIT = 30
+  CARD_SCAN_LIMIT = 50
 
   normalizes :email_address, with: ->(address) { address.strip.downcase }
 
@@ -94,11 +97,7 @@ class EmailConnection < ApplicationRecord
     client = gmail
     ids = Array(client.inbox_message_ids(max: SENDER_SEARCH_LIMIT, query: query)["messages"]).filter_map { |message| message["id"] }
 
-    # The user is waiting on this page, so fetch headers 10 at a time rather
-    # than one by one. Thread#value re-raises a Gmail error from any of them.
-    found = ids.each_slice(10).flat_map do |slice|
-      slice.map { |id| Thread.new { found_sender(client, id) } }.map(&:value)
-    end.compact
+    found = fetch_each(ids) { |id| found_sender(client, id) }
 
     found.group_by { |item| item[:address] }.map do |address, items|
       latest = items.max_by { |item| item[:received_at] }
@@ -109,6 +108,31 @@ class EmailConnection < ApplicationRecord
     raise
   end
 
+  # The cards and accounts a sender's recent emails mention, so the user can
+  # route each to an account in one go. Reading the bodies is fine here: the
+  # user just chose to watch this sender. Numbers are shown, never stored.
+  def find_cards(pattern)
+    client = gmail
+    query = "from:#{pattern.delete_prefix("@")} newer_than:90d"
+    ids = Array(client.inbox_message_ids(max: CARD_SCAN_LIMIT, query: query)["messages"]).filter_map { |message| message["id"] }
+    emails = fetch_each(ids) { |id| card_number_in(client, id) }
+
+    cards = emails.select(&:first).group_by(&:first)
+      .map { |number, seen| FoundCard.new(last4: number, count: seen.size, last_seen: seen.filter_map(&:last).max) }
+      .sort_by { |card| [ -card.count, card.last4 ] }
+    FoundCards.new(emails: emails.size, cards: cards, unnumbered: emails.count { |number, _| number.nil? })
+  rescue Gmail::Error => e
+    record_gmail_failure!(e)
+    raise
+  end
+
+  # Emails held back because their card has no account yet, as
+  # { [pattern, last4 or nil] => count }.
+  def waiting_cards
+    email_messages.low_confidence.where("extracted->>'reason' = 'no_route'")
+      .group(Arel.sql("extracted->>'route_pattern'"), Arel.sql("extracted->>'account_last4'")).count
+  end
+
   # Lost access needs the user to reconnect, so it shows on the settings page;
   # other failures only go to the debug log.
   def record_gmail_failure!(error)
@@ -117,6 +141,19 @@ class EmailConnection < ApplicationRecord
   end
 
   private
+    # The user is waiting on the page, so fetch 10 at a time rather than one
+    # by one. Thread#value re-raises a Gmail error from any of them.
+    def fetch_each(ids, &block)
+      ids.each_slice(10).flat_map { |slice| slice.map { |id| Thread.new { block.call(id) } }.map(&:value) }.compact
+    end
+
+    def card_number_in(client, id)
+      mail = client.raw_message(id)
+      [ EmailSender.card_number(Gmail.body_text(mail)), mail.date&.to_time ]
+    rescue Gmail::NotFoundError
+      nil
+    end
+
     def found_sender(client, id)
       message = client.message(id, format: "metadata", headers: %w[From Subject])
       headers = Gmail.headers(message)

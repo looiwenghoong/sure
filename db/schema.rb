@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -660,13 +660,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_090000) do
 
   create_table "email_senders", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "account_id", null: false
+    t.string "account_last4"
     t.datetime "created_at", null: false
     t.uuid "email_connection_id", null: false
     t.boolean "enabled", default: true, null: false
     t.string "pattern", null: false
     t.datetime "updated_at", null: false
     t.index ["account_id"], name: "index_email_senders_on_account_id"
-    t.index ["email_connection_id", "pattern"], name: "index_email_senders_on_email_connection_id_and_pattern", unique: true
+    t.index ["email_connection_id", "pattern", "account_last4"], name: "index_email_senders_on_connection_pattern_last4", unique: true, nulls_not_distinct: true
     t.index ["email_connection_id"], name: "index_email_senders_on_email_connection_id"
   end
 
