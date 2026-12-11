@@ -1,9 +1,7 @@
 class Assistant::Function::GetAccounts < Assistant::Function
-  class << self
-    def balance_sync_wait_seconds
-      5
-    end
+  include Assistant::Function::BalanceSupport
 
+  class << self
     def name
       "get_accounts"
     end
@@ -13,6 +11,11 @@ class Assistant::Function::GetAccounts < Assistant::Function
         Use this to see what accounts the user has along with their current balances.
 
         Returns account ids. Use them for account_ids filters in other tools.
+
+        Each account's `last_transaction` is the most recently recorded
+        transaction its balance already includes; cite it as evidence when
+        quoting the balance. `balance_pending: true` means a recent change is
+        still being applied, so that balance is not final yet.
 
         Loan and credit card accounts also carry a `terms` object with the
         borrowing terms the user recorded (rate, term, monthly payment, APR,
@@ -66,11 +69,13 @@ class Assistant::Function::GetAccounts < Assistant::Function
     include_series = params["include_balance_series"] == true
     period = series_period(params)
     as_of_date = Date.current
-    wait_for_balance_syncs
+    accounts = accounts_scope(include_series).to_a
+    pending_ids = wait_for_balance_syncs(accounts.map(&:id))
+    last_transactions = last_included_transactions(accounts.map(&:id))
 
     {
       as_of_date: as_of_date,
-      accounts: accounts_scope(include_series).map do |account|
+      accounts: accounts.map do |account|
         payload = {
           id: account.id,
           name: account.name,
@@ -85,6 +90,9 @@ class Assistant::Function::GetAccounts < Assistant::Function
           provider: account.provider_name,
           status: account.status
         }
+        last_transaction = last_transactions[account.id]
+        payload[:last_transaction] = transaction_evidence(last_transaction) if last_transaction
+        payload[:balance_pending] = true if pending_ids.include?(account.id)
 
         terms = account_terms(account, as_of_date)
         payload[:terms] = terms if terms.present?
@@ -101,19 +109,6 @@ class Assistant::Function::GetAccounts < Assistant::Function
   private
     # No balances preload: the series goes through Balance::ChartSeriesBuilder,
     # which runs its own query keyed by account ids.
-    # A recorded transaction only queues the balance recalculation; wait briefly
-    # for it so a balance read right after a write is not the pre-write figure.
-    def wait_for_balance_syncs
-      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + self.class.balance_sync_wait_seconds
-      # Only syncs a write just queued; a long-running provider sync is not worth stalling the reply for.
-      pending = Sync.visible.where(syncable_type: "Account", syncable_id: user.accessible_accounts.select(:id))
-        .where("syncs.created_at > ?", 30.seconds.ago)
-
-      while pending.exists? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
-        sleep 0.25
-      end
-    end
-
     def accounts_scope(_include_series)
       user.accessible_accounts.visible.includes(:account_providers, :accountable)
     end

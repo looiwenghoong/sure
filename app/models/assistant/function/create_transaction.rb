@@ -9,6 +9,8 @@
 # from both the /mcp endpoint and the in-app assistant — the same surface that
 # already carries the equally-mutating UpdateTransaction.
 class Assistant::Function::CreateTransaction < Assistant::Function
+  include Assistant::Function::BalanceSupport
+
   class << self
     # The tool's stable name; this is the MCP function identifier callers use.
     def name
@@ -38,6 +40,10 @@ class Assistant::Function::CreateTransaction < Assistant::Function
         defaulting to "mcp"), a repeat call with the same account + source +
         external_id returns the existing transaction instead of creating a
         duplicate. This makes batch imports safe to retry.
+
+        The result's `account_balance` is the account's balance after the
+        write. Quote it only when `includes_this_transaction` is true;
+        `balance_pending: true` means it is still being recalculated.
 
         The account must be one the user can write to (owner or full-control
         share). Related ids (category, merchant, tags) must belong to the
@@ -213,6 +219,7 @@ class Assistant::Function::CreateTransaction < Assistant::Function
       message: "Created #{transaction.entry.name} (#{format_money(entry)} on #{date.iso8601})."
     }
     response[:warning] = sync_warning if sync_warning
+    response[:account_balance] = account_balance_after(account, entry) unless sync_warning
     response
   rescue ActiveRecord::RecordNotUnique
     # Lost a race on the idempotency index: a concurrent call created it first.
@@ -226,6 +233,20 @@ class Assistant::Function::CreateTransaction < Assistant::Function
   end
 
   private
+    # The account's balance once this transaction's recalculation lands, so the reply can quote
+    # it without a separate lookup.
+    def account_balance_after(account, entry)
+      pending = wait_for_balance_syncs([ account.id ]).include?(account.id)
+      includes = !pending && entry.date <= family_today
+
+      {
+        account: account.name,
+        balance_formatted: account.reload.balance_money.format,
+        includes_this_transaction: includes,
+        balance_pending: (true if pending)
+      }.compact
+    end
+
     # Find a writable account by UUID, scoped to accounts the user can write to
     # (owner or full-control share). Returns nil if the id is not a valid UUID
     # or the account is not writable — callers treat that as not_found.

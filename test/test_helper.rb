@@ -91,6 +91,9 @@ module ActiveSupport
     # test so each starts from the rolled-back DB state.
     setup { Setting.clear_cache }
 
+    # Queued syncs never run in tests, so an assistant tool would sit out the whole wait for one.
+    setup { Assistant::Function::BalanceSupport.stubs(:wait_seconds).returns(0) }
+
     include SqlQueryCapture
     include AiTestHelper
 

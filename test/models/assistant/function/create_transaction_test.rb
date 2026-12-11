@@ -9,6 +9,28 @@ class Assistant::Function::CreateTransactionTest < ActiveSupport::TestCase
     @function = Assistant::Function::CreateTransaction.new(@user)
   end
 
+  test "returns the account's balance once its recalculation lands" do
+    Assistant::Function::BalanceSupport.stubs(:wait_seconds).returns(5)
+    @function.expects(:sleep).once.with do
+      @account.update_columns(balance: 241.28)
+      @account.syncs.visible.update_all(status: "completed")
+    end
+
+    result = @function.call("account_id" => @account.id, "date" => @user.family.resolved_time_zone.today.iso8601,
+                            "amount" => 60, "type" => "expense", "name" => "Visa application")
+
+    assert_equal({ account: @account.name, balance_formatted: Money.new(241.28, @account.currency).format,
+                   includes_this_transaction: true }, result[:account_balance])
+  end
+
+  test "marks the returned balance pending while the recalculation is still queued" do
+    result = @function.call("account_id" => @account.id, "date" => "2026-09-11",
+                            "amount" => 60, "type" => "expense", "name" => "Visa application")
+
+    assert_equal true, result[:account_balance][:balance_pending]
+    assert_equal false, result[:account_balance][:includes_this_transaction]
+  end
+
   test "creates an expense transaction" do
     result = @function.call(
       "account_id" => @account.id,

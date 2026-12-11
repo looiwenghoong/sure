@@ -1,12 +1,12 @@
 require "test_helper"
 
 class Assistant::Function::GetAccountsTest < ActiveSupport::TestCase
+  include EntriesTestHelper
+
   setup do
     @user = users(:family_admin)
     @family = @user.family
     @fn = Assistant::Function::GetAccounts.new(@user)
-    # Fixture and test-created accounts queue syncs that never run here.
-    Assistant::Function::GetAccounts.stubs(:balance_sync_wait_seconds).returns(0)
   end
 
   test "has correct name" do
@@ -24,7 +24,7 @@ class Assistant::Function::GetAccountsTest < ActiveSupport::TestCase
   test "waits for a pending balance sync before reading balances" do
     account = @user.accessible_accounts.visible.first
     sync = Sync.create!(syncable: account)
-    Assistant::Function::GetAccounts.stubs(:balance_sync_wait_seconds).returns(5)
+    Assistant::Function::BalanceSupport.stubs(:wait_seconds).returns(5)
     account.update_columns(balance: 100)
 
     @fn.expects(:sleep).once.with do
@@ -35,6 +35,30 @@ class Assistant::Function::GetAccountsTest < ActiveSupport::TestCase
     result = @fn.call
 
     assert_equal 42, result[:accounts].find { |a| a[:id] == account.id }[:balance]
+  end
+
+  test "cites the last transaction each balance includes, skipping future-dated ones" do
+    account = @user.accessible_accounts.visible.first
+    today = @family.resolved_time_zone.today
+    create_transaction(account: account, name: "Earlier", amount: 10, currency: account.currency, date: today - 1)
+    create_transaction(account: account, name: "Visa application", amount: 60, currency: account.currency, date: today)
+    create_transaction(account: account, name: "Next month", amount: 5, currency: account.currency, date: today + 30)
+
+    evidence = @fn.call[:accounts].find { |a| a[:id] == account.id }[:last_transaction]
+
+    assert_equal "Visa application", evidence[:name]
+    assert_equal (-Money.new(60, account.currency)).format, evidence[:amount_formatted]
+    assert_equal today, evidence[:date]
+  end
+
+  test "flags an account whose balance is still recalculating" do
+    account = @user.accessible_accounts.visible.first
+    Sync.create!(syncable: account)
+
+    accounts = @fn.call[:accounts]
+
+    assert accounts.find { |a| a[:id] == account.id }[:balance_pending]
+    assert accounts.reject { |a| a[:id] == account.id }.none? { |a| a[:balance_pending] }
   end
 
   test "returns account ids and omits the balance series by default" do
