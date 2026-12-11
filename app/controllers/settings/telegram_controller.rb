@@ -13,6 +13,14 @@ class Settings::TelegramController < ApplicationController
     @bot_username = TelegramConnection::Bot.username
   end
 
+  def update
+    connection = Current.user.telegram_connection
+    return redirect_to settings_telegram_path unless connection
+
+    connection.update!(params.require(:telegram_connection).permit(:daily_summary_enabled, :daily_summary_time))
+    redirect_to settings_telegram_path, notice: t(".updated")
+  end
+
   def destroy
     Current.user.telegram_connection&.destroy!
     redirect_to settings_telegram_path, notice: t(".disconnected")

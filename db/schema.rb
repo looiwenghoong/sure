@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2856,6 +2856,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_090000) do
 
   create_table "telegram_connections", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.boolean "daily_summary_enabled", default: false, null: false
+    t.date "daily_summary_sent_on"
+    t.time "daily_summary_time", default: "2000-01-01 20:00:00", null: false
     t.datetime "linked_at", null: false
     t.bigint "telegram_chat_id", null: false
     t.string "telegram_username"

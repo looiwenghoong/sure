@@ -48,4 +48,15 @@ class Settings::TelegramControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to settings_telegram_path
     assert_nil @user.reload.telegram_connection
   end
+
+  test "saves the daily summary settings" do
+    TelegramConnection.link!(user: @user, telegram_id: 42, username: "bob")
+
+    patch settings_telegram_path, params: { telegram_connection: { daily_summary_enabled: "1", daily_summary_time: "07:30" } }
+
+    assert_redirected_to settings_telegram_path
+    connection = @user.reload.telegram_connection
+    assert connection.daily_summary_enabled?
+    assert_equal "07:30", connection.daily_summary_time.strftime("%H:%M")
+  end
 end

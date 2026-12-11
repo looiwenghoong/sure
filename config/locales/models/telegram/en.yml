@@ -17,6 +17,7 @@ en:
       preview_required: Telegram chat is a preview feature. Turn on preview features in Sure under Settings → Preferences.
       ai_disabled: The AI assistant is turned off for your account. Turn it on in Sure to chat here.
       no_reply: Sorry, I couldn't answer that. Please try again in a moment.
+      daily_summary: "Your summary for %{date}: spent %{spent}, received %{received}."
       email_recorded:
         expense: "Recorded from email: %{amount} spent at %{name}, in %{account} (%{category})."
         income: "Recorded from email: %{amount} received from %{name}, in %{account} (%{category})."

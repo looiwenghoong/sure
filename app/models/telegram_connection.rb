@@ -6,6 +6,8 @@ class TelegramConnection < ApplicationRecord
 
   validates :telegram_chat_id, :linked_at, presence: true
 
+  scope :daily_summary_enabled, -> { where(daily_summary_enabled: true) }
+
   # Telegram is one endless conversation, but each LLM request should only
   # carry recent context: a quiet spell or a long chat starts a fresh Sure chat.
   # Older chats stay visible in the web app.
@@ -57,6 +59,25 @@ class TelegramConnection < ApplicationRecord
 
   def locale
     user.locale.presence || I18n.default_locale
+  end
+
+  # Due once per local day, from the chosen time onward, so a missed tick still sends.
+  def daily_summary_due?(now = Time.current)
+    local = now.in_time_zone(user.family.resolved_time_zone)
+    daily_summary_enabled? && user.active? && daily_summary_sent_on != local.to_date &&
+      local.strftime("%H:%M") >= daily_summary_time.strftime("%H:%M")
+  end
+
+  # Marked sent before delivery so a failing chat isn't retried every tick.
+  def send_daily_summary(now = Time.current, bot: Bot.new)
+    date = user.family.local_date(now)
+    update!(daily_summary_sent_on: date)
+    totals = IncomeStatement.new(user.family, user: user).totals_for(Period.custom(start_date: date, end_date: date))
+    bot.send_text(telegram_chat_id, I18n.t(
+      "telegram.replies.daily_summary", locale:,
+      date: I18n.l(date, format: :long, locale:),
+      spent: totals.expense_money.format, received: totals.income_money.format
+    ))
   end
 
   private

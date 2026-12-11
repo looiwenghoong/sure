@@ -48,6 +48,35 @@
     </div>
   </div>
 
+  <% if @configured && @connection %>
+    <div class="bg-container rounded-xl shadow-border-xs p-4">
+      <%= styled_form_with model: @connection, url: settings_telegram_path, method: :patch,
+            class: "space-y-4",
+            data: { controller: "auto-submit-form", auto_submit_form_trigger_event_value: "change" } do |form| %>
+        <div class="flex items-center justify-between gap-4">
+          <div class="text-sm space-y-1">
+            <p class="font-medium text-primary"><%= t(".daily_summary_title") %></p>
+            <p class="text-secondary"><%= t(".daily_summary_description") %></p>
+          </div>
+          <%= form.toggle :daily_summary_enabled, data: { auto_submit_form_target: "auto" } %>
+        </div>
+
+        <div class="flex items-center justify-between gap-4">
+          <div class="text-sm space-y-1">
+            <%= form.label :daily_summary_time, t(".daily_summary_time_label"), class: "font-medium text-primary" %>
+            <p class="text-secondary"><%= t(".daily_summary_time_description", zone: Current.family.resolved_time_zone.name) %></p>
+          </div>
+          <%= form.time_field :daily_summary_time,
+                value: @connection.daily_summary_time.strftime("%H:%M"),
+                inline: true,
+                disabled: !@connection.daily_summary_enabled?,
+                class: "rounded-lg border border-primary px-3 py-2 text-sm bg-container text-primary",
+                data: { auto_submit_form_target: "auto" } %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
   <div class="bg-container rounded-xl shadow-border-xs p-4">
     <div class="space-y-2">
       <h4 class="text-sm font-medium text-primary"><%= t(".what_it_can_do_title") %></h4>

@@ -137,3 +137,10 @@ refresh_gmail_connections:
   active_job: true
   queue: "scheduled"
   description: "Renews Gmail push watches before they lapse and syncs mailboxes in case a push was dropped"
+
+send_telegram_daily_summaries:
+  cron: "*/5 * * * *"
+  class: "TelegramDailySummaryJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Sends each linked Telegram user their daily spending and income summary at their chosen time"

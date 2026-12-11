@@ -18,5 +18,11 @@ en:
         read_only: The assistant can read your accounts, transactions, budgets and more. To change anything, use the Sure app.
         commands: "Send /new to start a fresh conversation and /disconnect to unlink this account."
         privacy: Telegram bot chats are not end-to-end encrypted, so your questions and the answers pass through Telegram's servers.
+        daily_summary_title: Daily summary
+        daily_summary_description: Get the day's spending and income on Telegram every day.
+        daily_summary_time_label: Send at
+        daily_summary_time_description: In your family's timezone (%{zone}).
+      update:
+        updated: Daily summary settings saved.
       destroy:
         disconnected: Telegram disconnected.

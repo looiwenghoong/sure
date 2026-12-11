@@ -445,7 +445,7 @@ Rails.application.routes.draw do
     end
     resources :sso_identities, only: :destroy
     resources :api_keys, only: [ :index, :show, :new, :create, :destroy ]
-    resource :telegram, controller: "telegram", only: %i[show destroy]
+    resource :telegram, controller: "telegram", only: %i[show update destroy]
     resources :email_connections, only: %i[index new update destroy] do
       get :gmail_callback, on: :collection
       get :emails, on: :member
