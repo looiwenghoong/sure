@@ -28,51 +28,55 @@ class Assistant::Responder
   end
 
   def respond(previous_response_id: nil)
-    response, response_has_text = request_response(previous_response_id: previous_response_id)
-    any_response_has_text = response_has_text
-    in_flight_function_results = []
-    iteration = 0
-
-    while response.function_requests.any?
-      iteration += 1
-      if iteration > max_tool_call_iterations
-        raise ToolCallLimitError,
-              "Assistant exceeded the tool-call limit of #{max_tool_call_iterations} for one response"
-      end
-
-      function_tool_calls = function_tool_caller.fulfill_requests(response.function_requests)
-      function_results = function_tool_calls.map(&:to_result)
-      # Tag each result with its round; see .group_by_round.
-      in_flight_function_results.concat(function_results.map { |result| result.merge(round: iteration) })
-
-      emit(:response, {
-        id: response.id,
-        function_tool_calls: function_tool_calls
-      })
-
-      # On the final permitted round the follow-up request forbids further
-      # tool calls via tool_choice, so the model must answer in text with
-      # whatever it has gathered instead of the turn dying in
-      # ToolCallLimitError. The real tool definitions stay in the request —
-      # Anthropic rejects messages containing tool blocks when no tools are
-      # defined, so dropping the tool list is not an option.
-      final_round = iteration == max_tool_call_iterations
-
-      response, response_has_text = request_response(
-        function_results: provider_preserves_response_context? ? function_results : in_flight_function_results.dup,
-        previous_response_id: response.id,
-        tool_choice: final_round ? :none : nil
-      )
-      any_response_has_text ||= response_has_text
-    end
-
-    raise EmptyResponseError, "Assistant returned neither text nor tool calls" unless any_response_has_text
-
-    emit(:response, { id: response.id })
+    LlmUsage.grouping_requests { respond_with_tools(previous_response_id) }
   end
 
   private
     attr_reader :message, :instructions, :function_tool_caller, :llm
+
+    def respond_with_tools(previous_response_id)
+      response, response_has_text = request_response(previous_response_id: previous_response_id)
+      any_response_has_text = response_has_text
+      in_flight_function_results = []
+      iteration = 0
+
+      while response.function_requests.any?
+        iteration += 1
+        if iteration > max_tool_call_iterations
+          raise ToolCallLimitError,
+                "Assistant exceeded the tool-call limit of #{max_tool_call_iterations} for one response"
+        end
+
+        function_tool_calls = function_tool_caller.fulfill_requests(response.function_requests)
+        function_results = function_tool_calls.map(&:to_result)
+        # Tag each result with its round; see .group_by_round.
+        in_flight_function_results.concat(function_results.map { |result| result.merge(round: iteration) })
+
+        emit(:response, {
+          id: response.id,
+          function_tool_calls: function_tool_calls
+        })
+
+        # On the final permitted round the follow-up request forbids further
+        # tool calls via tool_choice, so the model must answer in text with
+        # whatever it has gathered instead of the turn dying in
+        # ToolCallLimitError. The real tool definitions stay in the request —
+        # Anthropic rejects messages containing tool blocks when no tools are
+        # defined, so dropping the tool list is not an option.
+        final_round = iteration == max_tool_call_iterations
+
+        response, response_has_text = request_response(
+          function_results: provider_preserves_response_context? ? function_results : in_flight_function_results.dup,
+          previous_response_id: response.id,
+          tool_choice: final_round ? :none : nil
+        )
+        any_response_has_text ||= response_has_text
+      end
+
+      raise EmptyResponseError, "Assistant returned neither text nor tool calls" unless any_response_has_text
+
+      emit(:response, { id: response.id })
+    end
 
     def request_response(function_results: [], previous_response_id: nil, tool_choice: nil)
       response_has_text = false

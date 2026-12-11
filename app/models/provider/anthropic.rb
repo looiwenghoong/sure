@@ -464,6 +464,7 @@ class Provider::Anthropic < Provider
         http_status_code = extract_http_status_code(error)
 
         family.llm_usages.create!(
+          call_id: LlmUsage.grouped_call_id,
           provider: "anthropic",
           model: model,
           operation: operation,
@@ -494,6 +495,7 @@ class Provider::Anthropic < Provider
       )
 
       family.llm_usages.create!(
+        call_id: LlmUsage.grouped_call_id,
         provider: "anthropic",
         model: model,
         operation: operation,

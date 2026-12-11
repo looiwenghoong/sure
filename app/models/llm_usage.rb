@@ -5,10 +5,23 @@ class LlmUsage < ApplicationRecord
   validates :prompt_tokens, :completion_tokens, :total_tokens, presence: true, numericality: { greater_than_or_equal_to: 0 }
   validates :estimated_cost, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
 
-  # One row per request; a call's requests share a call_id. Rows from before
-  # call_id existed, and rows the per-provider usage recorders still write, have none: each is a
-  # call of one request.
+  # One row per request; a call's requests share a call_id. Rows from before call_id existed,
+  # and per-provider recorder rows outside .grouping_requests, have none: each is a call of one request.
   CALL_KEY = "COALESCE(llm_usages.call_id, llm_usages.id)".freeze
+
+  # Per-provider usage recorders tag their rows with this, so requests made inside one
+  # .grouping_requests block (a chat reply's tool-calling rounds) show as one call.
+  GROUPED_CALL_KEY = :llm_usage_grouped_call_id
+
+  def self.grouping_requests
+    previous = Fiber[GROUPED_CALL_KEY]
+    Fiber[GROUPED_CALL_KEY] = SecureRandom.uuid
+    yield
+  ensure
+    Fiber[GROUPED_CALL_KEY] = previous
+  end
+
+  def self.grouped_call_id = Fiber[GROUPED_CALL_KEY]
 
   enum :status, { succeeded: "succeeded", failed: "failed", cancelled: "cancelled" }, validate: true
 

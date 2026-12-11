@@ -893,6 +893,7 @@ class Provider::Openai < Provider
 
         inferred_provider = LlmUsage.infer_provider(model)
         family.llm_usages.create!(
+          call_id: LlmUsage.grouped_call_id,
           provider: inferred_provider,
           model: model,
           operation: operation,
@@ -934,6 +935,7 @@ class Provider::Openai < Provider
 
       inferred_provider = LlmUsage.infer_provider(model)
       family.llm_usages.create!(
+        call_id: LlmUsage.grouped_call_id,
         provider: inferred_provider,
         model: model,
         operation: operation,

@@ -372,4 +372,22 @@ class LlmUsageTest < ActiveSupport::TestCase
     )
     assert_in_delta 0.0, cost, 0.0001
   end
+
+  test "rows recorded inside grouping_requests share one call" do
+    family = families(:dylan_family)
+    provider = Provider::Anthropic.new("test-key")
+    usage = { "input_tokens" => 10, "output_tokens" => 2, "total_tokens" => 12 }
+
+    LlmUsage.grouping_requests do
+      2.times { provider.send(:record_llm_usage, family: family, model: "claude-haiku-4-5", operation: "chat", usage: usage) }
+    end
+    provider.send(:record_llm_usage, family: family, model: "claude-haiku-4-5", operation: "chat", usage: usage)
+
+    rows = family.llm_usages.order(:created_at).last(3)
+    assert rows.first.call_id.present?
+    assert_equal rows.first.call_id, rows.second.call_id
+    assert_nil rows.third.call_id
+    assert_nil LlmUsage.grouped_call_id
+    assert_equal 2, LlmUsage.where(id: rows.map(&:id)).recent_calls.size
+  end
 end
