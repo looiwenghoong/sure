@@ -30,6 +30,21 @@ class Assistant::Function::GetIncomeStatementTest < ActiveSupport::TestCase
     assert_not result.key?(:previous_period)
   end
 
+  test "category breakdown drops zero totals and gives synthetic categories no subcategories" do
+    total = Struct.new(:category, :total, :weight)
+    food = Category.new(id: SecureRandom.uuid, name: "Food")
+    rows = [
+      total.new(food, 10.to_d, 50),
+      total.new(Category.new(id: SecureRandom.uuid, name: "Tax"), 0.to_d, 0),
+      total.new(Category.other_investments, 10.to_d, 50)
+    ]
+
+    result = @fn.send(:to_ai_category_totals, rows)
+
+    assert_equal [ "Food", Category.other_investments_name ], result.map { |row| row[:name] }
+    assert_empty result.find { |row| row[:name] == Category.other_investments_name }[:subcategory_totals]
+  end
+
   test "group_by month returns one bucket per calendar month" do
     result = @fn.call(@params.merge(
       "start_date" => "2025-01-15",

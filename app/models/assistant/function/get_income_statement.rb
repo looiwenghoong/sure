@@ -238,11 +238,13 @@ class Assistant::Function::GetIncomeStatement < Assistant::Function
     end
 
     def to_ai_category_totals(category_totals)
-      hierarchical_groups = category_totals.group_by { |ct| ct.category.parent_id }.then do |grouped|
+      # Zero rows only add noise for the model; each side lists every category otherwise.
+      hierarchical_groups = category_totals.reject { |ct| ct.total.zero? }.group_by { |ct| ct.category.parent_id }.then do |grouped|
         root_category_totals = grouped[nil] || []
 
         root_category_totals.each_with_object({}) do |ct, hash|
-          subcategory_totals = ct.category.name == "Uncategorized" ? [] : (grouped[ct.category.id] || [])
+          # Synthetic categories have a nil id, which would match every root category.
+          subcategory_totals = ct.category.synthetic? ? [] : (grouped[ct.category.id] || [])
           hash[ct.category.name] = {
             category_total: ct,
             subcategory_totals: subcategory_totals

@@ -21,6 +21,8 @@ class Setting < RailsSettings::Base
   field :anthropic_model, type: :string, default: ENV["ANTHROPIC_MODEL"]
   field :anthropic_base_url, type: :string, default: ENV["ANTHROPIC_BASE_URL"]
   field :llm_provider, type: :string, default: ENV.fetch("LLM_PROVIDER", "openai")
+  # Chat questions that need reasoning go to this model; blank keeps every message on the default.
+  field :chat_strong_model, type: :string
 
   # Jev (TypeSafe) — a classification provider, not an LLM. Reachable either
   # through OpenRouter's Decisions API (the default) or TypeSafe's own endpoint.

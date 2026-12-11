@@ -140,6 +140,9 @@ en:
         data_retention: API inputs are not used to train models by default; the providers' hosted APIs retain data for ~30 days for trust & safety. Custom or self-hosted endpoints follow your own policy.
         max_items_per_call_label: Max Items Per Batch (Optional)
         max_items_per_call_help: "Upper bound for auto-categorize / merchant detection batches. Default: 25. With OpenAI-compatible providers, larger batches are auto-sliced to fit the context window."
+        chat_strong_model_label: Strong Chat Model (Optional)
+        chat_strong_model_placeholder: "anthropic/claude-sonnet-5.5"
+        chat_strong_model_help: Chat questions that need calculation, comparison or advice are answered by this model; logging and simple lookups stay on the default model. The default model decides which kind each message is. Leave blank to answer everything with the default model.
       anthropic_settings:
         title: Anthropic (Claude)
         description: Enter your Anthropic API key. Optionally point Base URL at AWS Bedrock or GCP Vertex.

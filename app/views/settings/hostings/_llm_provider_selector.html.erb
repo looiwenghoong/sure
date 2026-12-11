@@ -68,7 +68,18 @@
                           min: 1,
                           disabled: ENV["LLM_MAX_ITEMS_PER_CALL"].present?,
                           data: { "auto-submit-form-target": "auto" } %>
-    <p class="text-xs text-secondary mt-1"><%= t(".max_items_per_call_help") %></p>
+    <p class="text-xs text-secondary mt-1 mb-3"><%= t(".max_items_per_call_help") %></p>
+
+    <%= form.text_field :chat_strong_model,
+                        label: t(".chat_strong_model_label"),
+                        placeholder: t(".chat_strong_model_placeholder"),
+                        value: Setting.chat_strong_model,
+                        autocomplete: "off",
+                        autocapitalize: "none",
+                        spellcheck: "false",
+                        inputmode: "text",
+                        data: { "auto-submit-form-target": "auto" } %>
+    <p class="text-xs text-secondary mt-1"><%= t(".chat_strong_model_help") %></p>
   <% end %>
 
   <%= render DS::Note.new(title: t(".data_retention_heading")) do %>

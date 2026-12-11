@@ -18,6 +18,11 @@ class Assistant::Builtin < Assistant::Base
   end
 
   def respond_to(message, assistant_message: nil)
+    routed = Assistant::ModelRouter.new(message).model
+    if routed != message.ai_model
+      message.update!(ai_model: routed)
+      assistant_message.update!(ai_model: routed) if assistant_message&.persisted?
+    end
     assistant_message ||= AssistantMessage.new(chat: chat, content: "", ai_model: message.ai_model)
 
     llm_provider = get_model_provider(message.ai_model)

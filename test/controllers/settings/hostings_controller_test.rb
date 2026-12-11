@@ -844,6 +844,22 @@ class Settings::HostingsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "strong chat model is shown for every LLM provider and can be set and cleared" do
+    with_self_hosting do
+      get settings_hosting_url
+      assert_select "[data-provider] input[name=?]", "setting[chat_strong_model]", count: 0
+      assert_select "input[name=?]", "setting[chat_strong_model]", count: 1
+
+      patch settings_hosting_url, params: { setting: { chat_strong_model: " anthropic/claude-sonnet-5.5 " } }
+      assert_equal "anthropic/claude-sonnet-5.5", Setting.chat_strong_model
+
+      patch settings_hosting_url, params: { setting: { chat_strong_model: "" } }
+      assert_nil Setting.chat_strong_model
+    end
+  ensure
+    Setting.chat_strong_model = nil
+  end
+
   test "falls back to openai when stored llm_provider is invalid" do
     with_self_hosting do
       Setting.llm_provider = "bogus"
