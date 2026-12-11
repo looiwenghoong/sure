@@ -38,6 +38,18 @@ class Assistant::Function::CreateRuleTest < ActiveSupport::TestCase
     assert_equal 1, result[:preview][:match_count]
   end
 
+  test "can save the rule to run as each transaction is recorded" do
+    result = @fn.call(
+      "conditions" => [ { "condition_type" => "transaction_name", "operator" => "like", "value" => "MVR444" } ],
+      "actions" => [ { "action_type" => "set_transaction_name", "value" => "Caifan" } ],
+      "apply_immediately" => true
+    )
+
+    assert result[:success], result.inspect
+    assert @family.rules.find(result[:rule][:id]).apply_immediately
+    assert result[:rule][:apply_immediately]
+  end
+
   test "accepts a provider merchant on the user's transactions for the set merchant action" do
     provider_merchant = ProviderMerchant.create!(name: "ZXQ Synced Merchant", source: "plaid")
     create_transaction(name: "ZXQ Synced", merchant: provider_merchant)

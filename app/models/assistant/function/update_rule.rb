@@ -15,6 +15,8 @@ class Assistant::Function::UpdateRule < Assistant::Function
       <<~INSTRUCTIONS
         Updates a transaction rule from get_rules. Any of:
         - name: rename it (an active rule stays active).
+        - apply_immediately: whether it also runs on each transaction as it is
+          created or edited (an active rule stays active).
         - conditions / actions: replace that whole list (send every item, not
           just the changed one). effective_date: change it, or "" to clear it.
           Any of these deactivates the rule; call apply_rule after checking the
@@ -45,6 +47,7 @@ class Assistant::Function::UpdateRule < Assistant::Function
           description: "New name. Pass \"\" to clear it."
         },
         **definition_properties,
+        apply_immediately: apply_immediately_property,
         active: {
           type: "boolean",
           description: "Only false is accepted: deactivates the rule."
@@ -65,7 +68,9 @@ class Assistant::Function::UpdateRule < Assistant::Function
     return error("cannot_activate", "update_rule cannot activate a rule. Use apply_rule with a preview_token from a preview.") if active == true
 
     definition = params.slice("conditions", "actions", "effective_date")
-    return error("no_changes", "Provide name, conditions, actions, effective_date or active: false.") if definition.empty? && !params.key?("name") && active.nil?
+    if definition.empty? && !params.key?("name") && !params.key?("apply_immediately") && active.nil?
+      return error("no_changes", "Provide name, apply_immediately, conditions, actions, effective_date or active: false.")
+    end
 
     if rule.actions.any? { |a| BLOCKED_ACTION_TYPES.include?(a.action_type) } && definition.any?
       return error("ai_action", "This rule has an AI-backed action; edit it in Settings > Rules.")
@@ -73,6 +78,7 @@ class Assistant::Function::UpdateRule < Assistant::Function
 
     was_active = rule.active
     rule.name = params["name"].to_s.strip.presence if params.key?("name")
+    rule.apply_immediately = ActiveModel::Type::Boolean.new.cast(params["apply_immediately"]) || false if params.key?("apply_immediately")
     rule.active = false if active == false || definition.any?
 
     problems = assign_definition(rule, definition)

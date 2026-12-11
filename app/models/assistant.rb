@@ -53,14 +53,19 @@ module Assistant
 
   # Tools a Telegram chat may use. Telegram is a weaker channel than a signed-in
   # browser (a lost phone, a shared device), so beyond reading it may only
-  # record and edit everyday transactions and transfers and add categories
-  # (additive, nothing lost if misused); deleting and anything
-  # that changes accounts, budgets or family setup stays on the web. An
+  # record and edit everyday transactions and transfers, add categories
+  # (additive, nothing lost if misused) and create, edit and apply transaction
+  # rules (the user's way to name and categorise imported transactions from a
+  # phone; applying needs a fresh preview and never overrides hand-made edits
+  # unless asked). Deleting and anything that changes accounts, budgets or other
+  # family setup stays on the web. An
   # allowlist rather than a denylist, so a new write tool stays off Telegram by
   # default.
   # sorted
   TELEGRAM_FUNCTION_CLASSES = [
+    Function::ApplyRule,
     Function::CreateCategory,
+    Function::CreateRule,
     Function::CreateTransaction,
     Function::CreateTransfer,
     Function::GetAccountStatement,
@@ -86,7 +91,9 @@ module Assistant
     Function::GetUncategorizedTransactions,
     Function::GetValuations,
     Function::ListAccountStatements,
+    Function::PreviewRule,
     Function::SearchFamilyFiles,
+    Function::UpdateRule,
     Function::UpdateTransaction
   ].freeze
 

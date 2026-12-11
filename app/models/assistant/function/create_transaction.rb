@@ -193,8 +193,11 @@ class Assistant::Function::CreateTransaction < Assistant::Function
       return error("validation_failed", entry.errors.full_messages.join("; "))
     end
 
-    entry.lock_saved_attributes!
-    entry.transaction.lock_attr!(:tag_ids) if entry.transaction.tags.any?
+    # Alert emails are machine data, like a bank sync: left unlocked so rules can rename and recategorise them.
+    unless entry.source == "email"
+      entry.lock_saved_attributes!
+      entry.transaction.lock_attr!(:tag_ids) if entry.transaction.tags.any?
+    end
     entry.mark_user_modified! if user_modified?(params)
 
     # Post-commit account sync is best-effort. entry.save has ALREADY committed

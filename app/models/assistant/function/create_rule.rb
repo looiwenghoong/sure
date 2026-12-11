@@ -37,6 +37,7 @@ class Assistant::Function::CreateRule < Assistant::Function
           description: "Optional rule name shown in Settings > Rules."
         },
         **definition_properties,
+        apply_immediately: apply_immediately_property,
         sample_size: {
           type: "integer",
           description: "Matches to list in the preview (default #{DEFAULT_SAMPLE_SIZE}, max #{MAX_SAMPLE_SIZE})."
@@ -48,7 +49,8 @@ class Assistant::Function::CreateRule < Assistant::Function
   def call(params = {})
     return error("invalid_arguments", "conditions and actions are required.") unless params.key?("conditions") && params.key?("actions")
 
-    rule = family.rules.build(resource_type: "transaction", active: false, name: params["name"].to_s.strip.presence)
+    rule = family.rules.build(resource_type: "transaction", active: false, name: params["name"].to_s.strip.presence,
+                              apply_immediately: ActiveModel::Type::Boolean.new.cast(params["apply_immediately"]) || false)
     problems = assign_definition(rule, params.slice("conditions", "actions", "effective_date"))
     problems = validate_rule(rule) if problems.empty?
     return error("invalid_rule", "The rule was not saved.", problems: problems) if problems.any?

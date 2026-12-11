@@ -95,6 +95,13 @@ module Assistant::Function::RuleSupport
     }
   end
 
+  def apply_immediately_property
+    {
+      type: "boolean",
+      description: "Also run the rule on each transaction as soon as it is created or edited (including ones recorded from emails), not only on sync and the nightly run."
+    }
+  end
+
   private
     # Finds a rule in the user's family. Returns nil for unknown or foreign ids.
     def find_rule(id)
@@ -294,6 +301,7 @@ module Assistant::Function::RuleSupport
         id: rule.id,
         name: rule.name,
         active: rule.active,
+        apply_immediately: rule.apply_immediately,
         effective_date: rule.effective_date&.iso8601,
         conditions: rule.conditions.reject(&:marked_for_destruction?).select { |c| c.parent_id.nil? }.map { |c| serialize_condition(rule, c) },
         actions: rule.actions.reject(&:marked_for_destruction?).map { |a| serialize_action(rule, a) },

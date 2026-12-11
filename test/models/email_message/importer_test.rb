@@ -27,6 +27,8 @@ class EmailMessage::ImporterTest < ActiveSupport::TestCase
     entry = @email.entry
     assert_equal [ @account, BigDecimal("23.5"), "Coffee Shop", "email", "m1" ], [ entry.account, entry.amount, entry.name, entry.source, entry.external_id ]
     assert_equal categories(:food_and_drink), entry.transaction.category
+    assert_empty entry.locked_attributes, "rules must be able to rename email transactions"
+    assert_empty entry.transaction.locked_attributes
   end
 
   test "links a matching transaction that is already there instead of adding another" do

@@ -44,6 +44,15 @@ class Assistant::Function::UpdateRuleTest < ActiveSupport::TestCase
     assert @rule.active
   end
 
+  test "turning on apply immediately keeps an active rule active" do
+    result = @fn.call("rule_id" => @rule.id, "apply_immediately" => true)
+
+    assert result[:success], result.inspect
+    @rule.reload
+    assert @rule.apply_immediately
+    assert @rule.active
+  end
+
   test "replacing conditions deactivates the rule" do
     create_transaction(name: "ZXQ Tea House")
 
