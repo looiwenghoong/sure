@@ -8,6 +8,9 @@ class TelegramConnection < ApplicationRecord
 
   scope :daily_summary_enabled, -> { where(daily_summary_enabled: true) }
 
+  # A wall-clock time in the family's zone; Rails would otherwise shift it to UTC on save.
+  self.skip_time_zone_conversion_for_attributes = [ :daily_summary_time ]
+
   # Telegram is one endless conversation, but each LLM request should only
   # carry recent context: a quiet spell or a long chat starts a fresh Sure chat.
   # Older chats stay visible in the web app.
