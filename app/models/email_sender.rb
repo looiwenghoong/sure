@@ -10,9 +10,14 @@ class EmailSender < ApplicationRecord
   # account word count, so "Mobile No. ending 1234" (a payee) is ignored.
   CARD_NUMBER = %r{\b(?:card|a/c|acct|account)(?:\s+(?:no\.?|number))?(?:\s+ending(?:\s+(?:in|with))?)?\s*:?\s*(?:[x*•.…-]+\s*)*(\d{4})\b}i
 
-  # "To: standard chartered A/C ending 2293": where a transfer went, with the
-  # words naming the bank.
-  PAYEE = %r{\bTo:\s*(?:your\s+)?(.{0,40}?)\s*(?:a/c|acct|account)\s+ending\s*:?\s*(?:[x*•.…-]+\s*)*(\d{4})\b}i
+  # Where money went: the "To:" line's number, found by its shape ("ending
+  # 1191", "ending with 1191", "****1191") rather than the word before it, so
+  # "A/C", "Ref", "Card No." or a bank's next wording all work.
+  PAYEE = %r{\bTo:[ \t]*(?:your[ \t]+)?([^\n]{0,60}?)[ \t]*(?:\bending(?:[ \t]+(?:in|with))?[ \t]*:?|[x*•.…]{2,})[ \t]*(?:[x*•.…-]+[ \t]*)*(\d{4})\b}i
+
+  # Words before the number that only say what kind of number it is; trimmed
+  # from the label shown on the setup screen. Detection does not depend on it.
+  PAYEE_LABEL_TAIL = %r{[ \t(]*(?:\b(?:a/c|acct|account|card|ref|no\.?|number)[ \t.]*)*\z}i
 
   belongs_to :email_connection
   belongs_to :account
@@ -37,7 +42,7 @@ class EmailSender < ApplicationRecord
   # [bank words, last four digits] of the account money was sent to, unless
   # that is the user's own account the email is about (money received).
   def self.payee(text)
-    text.to_s.scan(PAYEE).find { |_, last4| last4 != card_number(text) }&.then { |label, last4| [ label.strip, last4 ] }
+    text.to_s.scan(PAYEE).find { |_, last4| last4 != card_number(text) }&.then { |label, last4| [ label.sub(PAYEE_LABEL_TAIL, "").strip, last4 ] }
   end
 
   # Domain patterns include the "@", so "@bank.com" does not match "x@evilbank.com".

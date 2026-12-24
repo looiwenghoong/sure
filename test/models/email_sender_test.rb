@@ -51,6 +51,13 @@ class EmailSenderTest < ActiveSupport::TestCase
 
   test "reads where a transfer went, not the account it came from" do
     assert_equal [ "Looi cimb", "6387" ], EmailSender.payee("From: Me A/C ending 0016 To: Looi cimb A/C ending 6387")
+    assert_equal [ "DBS/POSB MasterCard Platinum", "1191" ],
+      EmailSender.payee("From: Me (A/C ending 0316)\nTo: DBS/POSB MasterCard Platinum (Ref ending 1191)")
+    assert_equal [ "OCBC Visa", "4321" ], EmailSender.payee("From: Me A/C ending 0016 To: OCBC Visa ****4321")
+    assert_equal [ "UOB", "5678" ], EmailSender.payee("From: Me A/C ending 0016 To: UOB Card No. XXXX-XXXX-XXXX-5678")
+    assert_equal [ "Citi Policy", "9876" ], EmailSender.payee("To: Citi Policy ending with 9876")
+    assert_nil EmailSender.payee("To: SP Services ref 12345678")
+    assert_nil EmailSender.payee("To: Merchant ABC\nAmount: SGD 12.00 card ending 1111")
     assert_nil EmailSender.payee("From: Someone To: Your DBS/ POSB account ending 0016")
     assert_nil EmailSender.payee("Paid at Cafe on your debit card ending 1111")
   end
