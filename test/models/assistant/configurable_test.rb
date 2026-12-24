@@ -118,12 +118,12 @@ class AssistantConfigurableTest < ActiveSupport::TestCase
     assert config[:functions].all? { |fn| Assistant::TELEGRAM_FUNCTION_CLASSES.include?(fn) }
     assert_includes config[:functions], Assistant::Function::CreateTransfer
     assert_includes config[:functions], Assistant::Function::UpdateTransaction
+    assert_includes config[:functions], Assistant::Function::DeleteTransaction
     assert_includes config[:functions], Assistant::Function::CreateCategory
     assert_includes config[:functions], Assistant::Function::CreateRule
     assert_includes config[:functions], Assistant::Function::UpdateRule
     assert_includes config[:functions], Assistant::Function::ApplyRule
     assert_not_includes config[:functions], Assistant::Function::DeleteCategory
-    assert_not_includes config[:functions], Assistant::Function::DeleteTransaction
     assert_not_includes config[:functions], Assistant::Function::SetOpeningBalance
     assert_includes config[:instructions], Assistant::Configurable::TELEGRAM_INSTRUCTIONS
   end
