@@ -96,11 +96,11 @@ generate_recurring_occurrences:
   description: "Materializes the rolling window of recurring-transaction occurrences for every family"
 
 match_bills_daily:
-  cron: "0 * * * *" # hourly; the job only runs families where it is 8 AM local
+  cron: "*/5 * * * *" # the job only runs families whose chosen time has passed today
   class: "DailyBillMatchingJob"
   active_job: true
   queue: "scheduled"
-  description: "Matches payments to bills daily at 8 AM in each family's time zone"
+  description: "Matches payments to bills daily at each family's chosen time, then marks unmatched autopay bills paid on their due date"
 
 
 weekly_cleanup:

@@ -547,7 +547,13 @@ class RecurringTransactionsController < ApplicationController
       end
     end
 
+    # The on/off switch and the matching time submit separate forms, so each
+    # sends only its own field.
     def recurring_settings_params
-      { recurring_transactions_disabled: params[:recurring_transactions_disabled] == "true" }
+      settings = {}
+      settings[:recurring_transactions_disabled] = params[:recurring_transactions_disabled] == "true" if params.key?(:recurring_transactions_disabled)
+      # A new time takes effect today, even if today's check already ran.
+      settings.merge!(bill_matching_time: params[:bill_matching_time], bill_matching_ran_on: nil) if params[:bill_matching_time].present?
+      settings
     end
 end

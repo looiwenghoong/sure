@@ -180,6 +180,8 @@ en:
     settings:
       enable_label: Enable Recurring Transactions
       enable_description: Automatically detect recurring transaction patterns and show upcoming projected transactions.
+      matching_time_label: Daily bill check
+      matching_time_description: Each day at this time (%{zone}), payments are matched to bills and autopay bills due by today are marked paid.
     settings_updated: Recurring transactions settings updated
     info:
       title: Automatic Pattern Detection

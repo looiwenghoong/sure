@@ -1966,6 +1966,28 @@ class RecurringTransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_match I18n.t("recurring_transactions.create.already_exists"), response.body
   end
 
+  test "saves the daily bill check time and lets it run again today" do
+    @family.update!(bill_matching_ran_on: Date.current)
+
+    patch update_settings_recurring_transactions_path, params: { bill_matching_time: "09:15" }
+
+    assert_redirected_to recurring_transactions_path
+    @family.reload
+    assert_equal "09:15", @family.bill_matching_time.strftime("%H:%M")
+    assert_nil @family.bill_matching_ran_on
+    assert_not @family.recurring_transactions_disabled?
+  end
+
+  test "the on/off switch leaves the bill check time alone" do
+    @family.update!(bill_matching_time: "09:15")
+
+    patch update_settings_recurring_transactions_path, params: { recurring_transactions_disabled: "true" }
+
+    @family.reload
+    assert @family.recurring_transactions_disabled?
+    assert_equal "09:15", @family.bill_matching_time.strftime("%H:%M")
+  end
+
   private
 
     # The Allocator's two-key advisory lock on this entry, held by this session.

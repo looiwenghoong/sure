@@ -37,6 +37,22 @@
         ) %>
       <% end %>
     </div>
+
+    <% unless @family.recurring_transactions_disabled? %>
+      <div class="flex items-center justify-between gap-4 pt-4 mt-4 border-t border-primary">
+        <div>
+          <label for="bill_matching_time" class="text-sm font-medium text-primary"><%= t("recurring_transactions.settings.matching_time_label") %></label>
+          <p class="text-xs text-secondary"><%= t("recurring_transactions.settings.matching_time_description", zone: @family.resolved_time_zone.name) %></p>
+        </div>
+        <%= form_with url: update_settings_recurring_transactions_path, method: :patch, data: { turbo_frame: "_top", controller: "auto-submit-form" } do |f| %>
+          <%= f.time_field :bill_matching_time,
+                id: "bill_matching_time",
+                value: @family.bill_matching_time.strftime("%H:%M"),
+                class: "rounded-lg border border-primary px-3 py-2 text-sm bg-container text-primary",
+                data: { auto_submit_form_target: "auto" } %>
+        <% end %>
+      </div>
+    <% end %>
   </div>
 
   <% unless @family.recurring_transactions_disabled? %>

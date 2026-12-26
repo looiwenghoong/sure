@@ -319,6 +319,13 @@ class Family < ApplicationRecord
     time.in_time_zone(zone || Time.zone).to_date
   end
 
+  # Due once per local day, from the chosen time onward, so a missed tick still runs.
+  def bill_matching_due?(now = Time.current)
+    local = now.in_time_zone(resolved_time_zone)
+    !recurring_transactions_disabled? && bill_matching_ran_on != local.to_date &&
+      local.strftime("%H:%M") >= bill_matching_time.strftime("%H:%M")
+  end
+
   def uses_custom_month_start?
     month_start_day != 1
   end
