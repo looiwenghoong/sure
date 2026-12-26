@@ -30,13 +30,26 @@ class DailyBillMatchingJobTest < ActiveJob::TestCase
     assert @occurrence.reload.scheduled?
   end
 
-  test "marks an unmatched autopay bill paid on its due date" do
+  test "records an unmatched autopay bill as a transaction on its due date" do
     RecurringTransaction::Pipeline.any_instance.stubs(:run!)
 
-    assert_enqueued_with(job: BillPaidNoticeJob) { DailyBillMatchingJob.perform_now(RUN_TIME) }
+    assert_difference -> { accounts(:depository).entries.count }, 1 do
+      assert_enqueued_with(job: BillPaidNoticeJob) { DailyBillMatchingJob.perform_now(RUN_TIME) }
+    end
 
     assert @occurrence.reload.paid?
-    assert_equal Date.new(2026, 12, 26), @occurrence.allocations.sole.paid_on
+    entry = @occurrence.allocations.sole.entry
+    assert_equal [ "Gym", Date.new(2026, 12, 26), 50, "USD" ], [ entry.name, entry.date, entry.amount, entry.currency ]
+  end
+
+  test "marks an autopay bill with no account paid without a transaction" do
+    RecurringTransaction::Pipeline.any_instance.stubs(:run!)
+    @bill.update_columns(account_id: nil)
+
+    assert_no_difference("Entry.count") { DailyBillMatchingJob.perform_now(RUN_TIME) }
+
+    assert @occurrence.reload.paid?
+    assert_nil @occurrence.allocations.sole.entry
   end
 
   test "leaves autopay bills that are not yet due, snoozed or without autopay open" do

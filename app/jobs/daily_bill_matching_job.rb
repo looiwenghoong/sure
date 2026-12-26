@@ -1,6 +1,6 @@
 # Matches payments to bills once a day at each family's chosen time (Settings >
 # Recurring), so bills are marked paid even when nobody opens the app or syncs,
-# then marks autopay bills paid on their due date when no payment matched them.
+# then records unmatched autopay bills as paid on their due date.
 class DailyBillMatchingJob < ApplicationJob
   queue_as :scheduled
 
@@ -30,8 +30,26 @@ class DailyBillMatchingJob < ApplicationJob
         .find_each do |occurrence|
           next if occurrence.effective_due_on > today # snoozed past today
 
-          RecurringTransaction::Allocator.new(occurrence).mark_paid!(paid_on: occurrence.effective_due_on)
+          settle_autopay(occurrence)
         end
     end
 
+    # Records the debit the bank made as a transaction in the bill's account,
+    # so balances and spending include it. A bill with no account has nowhere
+    # to put one and is only marked paid.
+    def settle_autopay(occurrence)
+      account = occurrence.recurring_transaction.account
+      paid_on = occurrence.effective_due_on
+      remaining = occurrence.remaining_amount
+      allocator = RecurringTransaction::Allocator.new(occurrence)
+      return allocator.mark_paid!(paid_on: paid_on) if account.nil? || !remaining.positive?
+
+      entry = ActiveRecord::Base.transaction do
+        account.entries.create!(
+          name: occurrence.recurring_transaction.display_name, date: paid_on, amount: remaining,
+          currency: occurrence.currency, entryable: Transaction.new
+        ).tap { |created| allocator.allocate!(entry: created, paid_on: paid_on, categorize: true) }
+      end
+      entry.sync_account_later
+    end
 end
