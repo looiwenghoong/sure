@@ -19,7 +19,7 @@ class PushDelivery < ApplicationRecord
   # A channel is a subscription model with .channel_ready?, #eligible? (the
   # device can still receive) and #deliver(delivery), which returns a result
   # symbol or raises TransientError. Adding a channel means adding its model here.
-  CHANNELS = %w[PushSubscription WebPushSubscription].freeze
+  CHANNELS = %w[PushSubscription WebPushSubscription TelegramConnection].freeze
 
   class TransientError < StandardError; end
 

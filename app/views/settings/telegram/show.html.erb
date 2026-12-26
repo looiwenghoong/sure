@@ -73,6 +73,14 @@
                 class: "rounded-lg border border-primary px-3 py-2 text-sm bg-container text-primary",
                 data: { auto_submit_form_target: "auto" } %>
         </div>
+
+        <div class="flex items-center justify-between gap-4">
+          <div class="text-sm space-y-1">
+            <p class="font-medium text-primary"><%= t(".insight_alerts_title") %></p>
+            <p class="text-secondary"><%= t(".insight_alerts_description") %></p>
+          </div>
+          <%= form.toggle :insight_alerts_enabled, data: { auto_submit_form_target: "auto" } %>
+        </div>
       <% end %>
     </div>
   <% end %>

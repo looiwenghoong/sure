@@ -3,6 +3,7 @@
 # a verified Telegram login is the chat the bot replies to.
 class TelegramConnection < ApplicationRecord
   belongs_to :user
+  has_many :push_deliveries, as: :subscription, dependent: :destroy
 
   validates :telegram_chat_id, :linked_at, presence: true
 
@@ -81,6 +82,35 @@ class TelegramConnection < ApplicationRecord
       date: I18n.l(date, format: :long, locale:),
       spent: totals.expense_money.format, received: totals.income_money.format
     ))
+  end
+
+  # The Telegram adapter for PushDelivery. Unlike a lock-screen push, the chat
+  # is private to the user, so it carries the insight itself.
+  def self.channel_ready?
+    Bot.configured?
+  end
+
+  def eligible?
+    insight_alerts_enabled? && user.active?
+  end
+
+  def deliver(delivery, bot: Bot.new)
+    insight = delivery.insight
+    return :skipped unless insight
+
+    bot.send_markdown(telegram_chat_id, I18n.t("telegram.replies.new_insight", locale:, title: insight.title, body: insight.body))
+    :accepted
+  rescue Bot::TransientError => e
+    raise PushDelivery::TransientError, e.message
+  rescue Bot::Error => e
+    # Never :gone, which would destroy the connection: a blocked bot or a
+    # deleted chat is fixed by the user, not by unlinking them.
+    DebugLogEntry.capture(
+      category: "telegram", level: "error", message: "Telegram insight alert could not be delivered",
+      source: "telegram.insight_alert", provider_key: "telegram", user: user,
+      metadata: { insight_id: insight.id, error_class: e.class.name, error: e.message }
+    )
+    :rejected
   end
 
   private
