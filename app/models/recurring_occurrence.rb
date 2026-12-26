@@ -25,6 +25,8 @@ class RecurringOccurrence < ApplicationRecord
 
   monetize :expected_amount, allow_nil: true
 
+  after_update_commit -> { BillPaidNoticeJob.perform_later(self) }, if: -> { saved_change_to_status?(to: "paid") }
+
   enum :status, { scheduled: "scheduled", paid: "paid", skipped: "skipped", missed: "missed" }
 
   validates :original_due_on, :due_on, :currency, presence: true
